@@ -1,0 +1,12 @@
+bazel_dep(name = "skyflake")
+local_path_override(
+    module_name = "skyflake",
+    path = "..",
+)
+
+nix_packages = use_extension("@skyflake//extensions:nix_packages.bzl", "nix_packages")
+nix_packages.inline_flake(
+    name = "test",
+    inputs = {"local": "git+file://{UNLOCKED}?rev={UNLOCKED_REV}"},
+)
+use_repo(nix_packages, "test")

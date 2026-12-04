@@ -1,0 +1,16 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+sh_test(
+    name = "inline_flake_test",
+    srcs = ["inline_flake_test.bash"],
+    data = [
+        "@inline//diffutils:cmp",
+        "@inline//diffutils:diff",
+        "@inline//hello",
+    ],
+    env = {
+        "CMP": "$(rootpath @inline//diffutils:cmp)",
+        "DIFF": "$(rootpath @inline//diffutils:diff)",
+        "HELLO": "$(rootpath @inline//hello)",
+    },
+)

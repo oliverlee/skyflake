@@ -1,0 +1,28 @@
+bazel_dep(name = "skyflake")
+local_path_override(
+    module_name = "skyflake",
+    path = "..",
+)
+
+nix_packages = use_extension("@skyflake//extensions:nix_packages.bzl", "nix_packages")
+nix_packages.inline_flake(
+    name = "test",
+    inputs = {"local": "git+file://{INPUT}?rev={INPUT_REV}"},
+)
+nix_packages.package(
+    name = "a",
+    build_file_content = 'exports_files(["data"])',
+    flake = "test",
+    outputs = ["data"],
+    package = "local#a",
+    targets = ["data"],
+)
+nix_packages.package(
+    name = "b",
+    build_file_content = 'exports_files(["data"])',
+    flake = "test",
+    outputs = ["data"],
+    package = "local#nested.b",
+    targets = ["data"],
+)
+use_repo(nix_packages, "test")

@@ -119,13 +119,76 @@ use_repo(nix_packages, "zlib")
 
 `@zlib` is the `cc_library`.
 
+## Inline flakes
+
+`inline_flake` declares a flake from flake inputs and a list of packages in
+`MODULE.bazel`, without a `flake.nix`:
+
+```starlark
+nix_packages.inline_flake(
+    name = "nixpkgs",
+    inputs = {"nixpkgs": "github:NixOS/nixpkgs/<commit>"},
+    packages = {
+        "diffutils": [
+            "cmp",
+            "diff",
+        ],
+        "hello": ["hello"],
+    },
+)
+use_repo(nix_packages, "nixpkgs")
+```
+
+`@nixpkgs//hello` is a `native_binary` of `bin/hello` in the `hello` package,
+and `@nixpkgs//diffutils:cmp` of `bin/cmp` in the `diffutils` package.
+
+A key of `packages` is a package entry, like the installable of
+`nix build <input>#<attribute path>`:
+
+- `mytools#formatter` is the package `formatter` of the input `mytools`.
+- An entry without `#`, e.g. `hello`, is a package of the `nixpkgs` input. An
+  entry without `#` and without a `nixpkgs` input is an error.
+- Like `nix build`, the extension looks up the attribute path in
+  `packages.<system>` of the input, then in `legacyPackages.<system>`. The path
+  may have dots, e.g. `python3Packages.black`.
+- The package in the hub repository is named after the last attribute of the
+  path, e.g. `@nixpkgs//black` for `python3Packages.black`. Two entries with the
+  same last attribute are an error.
+
+A `package` tag can name an `inline_flake` tag in `flake`. Its `package` is then
+a package entry, and defaults to `name`. A `package` tag declares a package with
+another name, e.g. after a collision, or a package with custom targets:
+
+```starlark
+nix_packages.package(
+    name = "black_mytools",
+    binaries = ["black"],
+    flake = "nixpkgs",
+    package = "mytools#black",
+)
+```
+
+`@nixpkgs//black_mytools:black` is `bin/black` of `black` of the input
+`mytools`.
+
+Each input must pin a commit, e.g. `github:NixOS/nixpkgs/<commit>`. If an
+input has inputs of its own, its `flake.lock` must lock all of them. Otherwise,
+a package built from the flake may use other versions of those inputs than the
+recorded store paths.
+
+`DEFAULT_SYSTEMS` in `@skyflake//extensions:nix_packages.bzl` is the default of
+`systems`.
+
+For anything beyond a list of packages, e.g. an overlay or `config`, use a
+`flake` tag.
+
 ## Lockfile
 
 The extension evaluates the flake ahead of time and saves the store path of each
 package for each system in `MODULE.bazel.lock`. Builds on other machines fetch
 the saved store paths without evaluating the flake. If the store paths are
-missing, e.g. without a lockfile, or stale after a change to the flake
-directory, the extension evaluates the flake again. With
+missing, e.g. without a lockfile, or stale after a change to the flake directory
+or to an `inline_flake` tag, the extension evaluates the flake again. With
 `--lockfile_mode=update`, the default, Bazel saves the new store paths in the
 lockfile. With `--lockfile_mode=error`, e.g. in CI, Bazel fails instead.
 
@@ -159,6 +222,7 @@ can't be fetched from a binary cache.
 <pre>
 nix_packages = use_extension("@skyflake//extensions:nix_packages.bzl", "nix_packages")
 nix_packages.flake(<a href="#nix_packages.flake-name">name</a>, <a href="#nix_packages.flake-build_timeout">build_timeout</a>, <a href="#nix_packages.flake-fetch_timeout">fetch_timeout</a>, <a href="#nix_packages.flake-flake_file">flake_file</a>, <a href="#nix_packages.flake-nix_config">nix_config</a>)
+nix_packages.inline_flake(<a href="#nix_packages.inline_flake-name">name</a>, <a href="#nix_packages.inline_flake-build_timeout">build_timeout</a>, <a href="#nix_packages.inline_flake-fetch_timeout">fetch_timeout</a>, <a href="#nix_packages.inline_flake-inputs">inputs</a>, <a href="#nix_packages.inline_flake-nix_config">nix_config</a>, <a href="#nix_packages.inline_flake-packages">packages</a>, <a href="#nix_packages.inline_flake-systems">systems</a>)
 nix_packages.package(<a href="#nix_packages.package-name">name</a>, <a href="#nix_packages.package-binaries">binaries</a>, <a href="#nix_packages.package-build_file_content">build_file_content</a>, <a href="#nix_packages.package-flake">flake</a>, <a href="#nix_packages.package-outputs">outputs</a>, <a href="#nix_packages.package-package">package</a>, <a href="#nix_packages.package-repo_name">repo_name</a>,
                      <a href="#nix_packages.package-targets">targets</a>)
 </pre>
@@ -178,11 +242,29 @@ Declares a flake
 
 | Name  | Description | Type | Mandatory | Default |
 | :------------- | :------------- | :------------- | :------------- | :------------- |
-| <a id="nix_packages.flake-name"></a>name |  Name of the hub repository of the flake, which `package` tags of this module also use for the flake   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
+| <a id="nix_packages.flake-name"></a>name |  Name of the hub repository. `package` tags in this module refer to the flake by this name.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
 | <a id="nix_packages.flake-build_timeout"></a>build_timeout |  Timeout in seconds to build an output from the flake   | Integer | optional |  `1800`  |
 | <a id="nix_packages.flake-fetch_timeout"></a>fetch_timeout |  Timeout in seconds to fetch an output from a binary cache   | Integer | optional |  `600`  |
 | <a id="nix_packages.flake-flake_file"></a>flake_file |  `flake.nix` of the flake. Every file in its directory is part of the flake.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
 | <a id="nix_packages.flake-nix_config"></a>nix_config |  Nix settings for fetching and building the packages, e.g. `{"extra-substituters": "<url>"}`   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> String</a> | optional |  `{}`  |
+
+<a id="nix_packages.inline_flake"></a>
+
+### inline_flake
+
+Declares a flake of packages from flake inputs
+
+**Attributes**
+
+| Name  | Description | Type | Mandatory | Default |
+| :------------- | :------------- | :------------- | :------------- | :------------- |
+| <a id="nix_packages.inline_flake-name"></a>name |  Name of the hub repository. `package` tags in this module refer to the flake by this name.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
+| <a id="nix_packages.inline_flake-build_timeout"></a>build_timeout |  Timeout in seconds to build an output from the flake   | Integer | optional |  `1800`  |
+| <a id="nix_packages.inline_flake-fetch_timeout"></a>fetch_timeout |  Timeout in seconds to fetch an output from a binary cache   | Integer | optional |  `600`  |
+| <a id="nix_packages.inline_flake-inputs"></a>inputs |  Flake reference of each input, by name. Each reference is `inputs.<name>.url` in the generated `flake.nix` and must pin a commit, e.g. `github:NixOS/nixpkgs/<commit>`.   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> String</a> | required |  |
+| <a id="nix_packages.inline_flake-nix_config"></a>nix_config |  Nix settings for fetching and building the packages, e.g. `{"extra-substituters": "<url>"}`   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> String</a> | optional |  `{}`  |
+| <a id="nix_packages.inline_flake-packages"></a>packages |  Executables in `bin/` of each package, by package entry. Each executable is a `native_binary` target of the package in the hub repository.   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> List of strings</a> | optional |  `{}`  |
+| <a id="nix_packages.inline_flake-systems"></a>systems |  Systems to evaluate the packages for   | List of strings | optional |  `["x86_64-linux", "aarch64-linux", "aarch64-darwin"]`  |
 
 <a id="nix_packages.package"></a>
 
@@ -197,9 +279,9 @@ Declares a package of a flake, whose targets are in the hub repository of the fl
 | <a id="nix_packages.package-name"></a>name |  Name of the package in the hub repository   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
 | <a id="nix_packages.package-binaries"></a>binaries |  Executables in `bin/` of the `out` output. Each one is a `native_binary` target with the name of the executable.   | List of strings | optional |  `[]`  |
 | <a id="nix_packages.package-build_file_content"></a>build_file_content |  Content of the `BUILD.bazel` file of the repository, instead of the `binaries` targets   | String | optional |  `""`  |
-| <a id="nix_packages.package-flake"></a>flake |  Name of a `flake` tag of this module   | String | required |  |
+| <a id="nix_packages.package-flake"></a>flake |  Name of a `flake` or `inline_flake` tag in this module   | String | required |  |
 | <a id="nix_packages.package-outputs"></a>outputs |  Outputs of the package, e.g. `dev` for the headers of a library. The contents of `out` are at the root of the repository, and every other output is a directory named after it, e.g. `lib/libz.so` of `out` and `dev/include/zlib.h` of `dev`.   | List of strings | optional |  `["out"]`  |
-| <a id="nix_packages.package-package"></a>package |  Name of the package in the `packages` output of the flake. Defaults to `name`.   | String | optional |  `""`  |
+| <a id="nix_packages.package-package"></a>package |  Name of the package in the `packages` output of the flake, or a package entry for an `inline_flake` tag. Defaults to `name`.   | String | optional |  `""`  |
 | <a id="nix_packages.package-repo_name"></a>repo_name |  Name of the repository of the package, for `use_repo`. Defaults to `<flake>__<name>`. The hub repository still aliases `targets`, which may then be empty with `build_file_content`.   | String | optional |  `""`  |
 | <a id="nix_packages.package-targets"></a>targets |  Targets of `build_file_content` that the hub repository aliases. Required with `build_file_content`, unless `repo_name` is set.   | List of strings | optional |  `[]`  |
 
