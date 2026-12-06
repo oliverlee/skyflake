@@ -1,8 +1,7 @@
 load("@bazel_binaries//:defs.bzl", "bazel_binaries")
-load("@bazel_lib//lib:testing.bzl", "assert_contains")
 load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
+load("//test:bazel_integration_test.bzl", "bazel_integration_test")
 load("//test:bazel_versions.bzl", "BAZEL_VERSIONS")
-load("//tools/nested_bazel:nested_bazel_action.bzl", "nested_bazel_action")
 load(":package_tests.bzl", "PACKAGE_TESTS")
 
 [
@@ -17,9 +16,8 @@ load(":package_tests.bzl", "PACKAGE_TESTS")
             },
             template = "MODULE.bazel.tpl",
         ),
-        nested_bazel_action(
-            name = test_name + "_log",
-            out = test_name + ".log",
+        bazel_integration_test(
+            name = test_name,
             bazel_binary = bazel_binaries.label(
                 bazel_binaries.versions.current if bazel["version"] == "pinned" else bazel["version"],
             ),
@@ -31,22 +29,16 @@ load(":package_tests.bzl", "PACKAGE_TESTS")
             env = {
                 "EXPECT": test["expect"],
                 "FILE": test["file"],
-                "FLAKE": "$(execpath //test/package/flake:flake.nix)",
-                "MODULE": "$(execpath {})".format(module_file),
+                "FLAKE": "$(rlocationpath //test/package/flake:flake.nix)",
+                "MODULE": "$(rlocationpath {})".format(module_file),
                 "NEEDS_LOCKFILE": "1" if test["needs_lockfile"] else "",
                 "OUTPUT": test["output"],
                 "PACKAGE": test["package"],
                 "REQUIRE_CACHE_FETCH": "1" if test["expect"] == "fail" else "",
                 "TEST": test_name,
-                "WORKSPACE_BAZELRC": "$(execpath .bazelrc)",
+                "WORKSPACE_BAZELRC": "$(rlocationpath .bazelrc)",
             },
-            runner = "package.bash",
-            tags = ["manual"],
-        ),
-        assert_contains(
-            name = test_name,
-            actual = test_name + "_log",
-            expected = {
+            output_contains = {
                 "build": "built {package}^{output} from the flake",
                 "fail": "unable to find the store path of {package}^{output}",
                 "fetch": "from 'https://oliverlee.cachix.org'",
@@ -54,6 +46,7 @@ load(":package_tests.bzl", "PACKAGE_TESTS")
                 output = test["output"],
                 package = test["package"],
             ),
+            runner = "package.bash",
         ),
     )
     for bazel in BAZEL_VERSIONS

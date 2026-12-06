@@ -1,6 +1,5 @@
 load("@bazel_binaries//:defs.bzl", "bazel_binaries")
-load("@bazel_lib//lib:testing.bzl", "assert_contains")
-load("//tools/nested_bazel:nested_bazel_action.bzl", "nested_bazel_action")
+load("//test:bazel_integration_test.bzl", "bazel_integration_test")
 
 _TESTS = {
     "bare_name": "inline flake test has package a without an input, and no nixpkgs input",
@@ -11,35 +10,27 @@ _TESTS = {
 }
 
 [
-    (
-        nested_bazel_action(
-            name = test_name + "_log",
-            out = test_name + ".log",
-            bazel_binary = bazel_binaries.label(bazel_binaries.versions.current),
-            data = [
-                ".bazelrc",
-                "BUILD.bazel.tpl",
-                "MODULE.bazel." + test,
-                "input/flake.nix",
-                "unlocked/flake.nix",
-            ],
-            env = {
-                "EXPECT": "build" if test == "build" else "fail",
-                "INPUT_FLAKE": "$(execpath input/flake.nix)",
-                "MODULE": "$(execpath MODULE.bazel.{})".format(test),
-                "TEST": test_name,
-                "UNLOCKED_FLAKE": "$(execpath unlocked/flake.nix)",
-                "WORKSPACE_BAZELRC": "$(execpath .bazelrc)",
-                "WORKSPACE_BUILD": "$(execpath BUILD.bazel.tpl)",
-            },
-            runner = "inline_flake.bash",
-            tags = ["manual"],
-        ),
-        assert_contains(
-            name = test_name,
-            actual = test_name + "_log",
-            expected = expected,
-        ),
+    bazel_integration_test(
+        name = test_name,
+        bazel_binary = bazel_binaries.label(bazel_binaries.versions.current),
+        data = [
+            ".bazelrc",
+            "BUILD.bazel.tpl",
+            "MODULE.bazel." + test,
+            "input/flake.nix",
+            "unlocked/flake.nix",
+        ],
+        env = {
+            "EXPECT": "build" if test == "build" else "fail",
+            "INPUT_FLAKE": "$(rlocationpath input/flake.nix)",
+            "MODULE": "$(rlocationpath MODULE.bazel.{})".format(test),
+            "TEST": test_name,
+            "UNLOCKED_FLAKE": "$(rlocationpath unlocked/flake.nix)",
+            "WORKSPACE_BAZELRC": "$(rlocationpath .bazelrc)",
+            "WORKSPACE_BUILD": "$(rlocationpath BUILD.bazel.tpl)",
+        },
+        output_contains = expected,
+        runner = "inline_flake.bash",
     )
     for test, expected in _TESTS.items()
     # `_pinned` groups the test with the other tests of the pinned Bazel

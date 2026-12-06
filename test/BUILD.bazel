@@ -1,6 +1,4 @@
 load("@bazel_binaries//:defs.bzl", "bazel_binaries")
-load("@bazel_lib//lib:testing.bzl", "assert_contains")
-load("//tools/nested_bazel:nested_bazel_action.bzl", "nested_bazel_action")
 load(":bazel_integration_test.bzl", "bazel_integration_test")
 load(":bazel_versions.bzl", "BAZEL_VERSIONS", "EXAMPLES")
 
@@ -25,29 +23,20 @@ load(":bazel_versions.bzl", "BAZEL_VERSIONS", "EXAMPLES")
 ]
 
 [
-    (
-        nested_bazel_action(
-            name = test_name + "_log",
-            out = test_name + ".log",
-            bazel_binary = bazel_binaries.label(
-                bazel_binaries.versions.current if bazel["version"] == "pinned" else bazel["version"],
-            ),
-            env = {
-                "BAZEL_OPTS": " ".join(bazel["flags"]),
-                "BAZEL_STARTUP_OPTS": " ".join(bazel["startup_flags"]),
-                "EXAMPLE_DIR": "example/nix_packages",
-                "LOCKFILE": bazel["lockfile"],
-                "REMOVE_INJECT_REPO": "" if bazel["inject_repo"] else "1",
-            },
-            runner = "stale_store_paths.bash",
-            tags = ["manual"],
+    bazel_integration_test(
+        name = "stale_store_paths_" + bazel["version"],
+        bazel_binary = bazel_binaries.label(
+            bazel_binaries.versions.current if bazel["version"] == "pinned" else bazel["version"],
         ),
-        assert_contains(
-            name = test_name,
-            actual = test_name + "_log",
-            expected = bazel["stale_store_paths_error"],
-        ),
+        env = {
+            "BAZEL_OPTS": " ".join(bazel["flags"]),
+            "BAZEL_STARTUP_OPTS": " ".join(bazel["startup_flags"]),
+            "EXAMPLE_DIR": "example/nix_packages",
+            "LOCKFILE": bazel["lockfile"],
+            "REMOVE_INJECT_REPO": "" if bazel["inject_repo"] else "1",
+        },
+        output_contains = bazel["stale_store_paths_error"],
+        runner = "stale_store_paths.bash",
     )
     for bazel in BAZEL_VERSIONS
-    for test_name in ["stale_store_paths_" + bazel["version"]]
 ]

@@ -20,7 +20,8 @@ def bazel_integration_test(
         bazel_binary,
         runner,
         data = [],
-        env = {}):
+        env = {},
+        output_contains = None):
     """
     Runs a script with Bazel in the archive of the working tree.
 
@@ -38,6 +39,9 @@ def bazel_integration_test(
         additional runfiles of `runner`
       env: **dict[str, str]**
         additional environment variables of `runner`
+      output_contains: **str**
+        if set, the test fails unless this string is in stdout or stderr of
+        `runner`
     """
     _bazel_integration_test(
         name = name,
@@ -58,7 +62,7 @@ def bazel_integration_test(
             runner,
             "@git_archive//:archive.tar",
         ],
-        env = env | {
+        env = env | ({"OUTPUT_CONTAINS": output_contains} if output_contains else {}) | {
             "ARCHIVE": "$(rlocationpath @git_archive//:archive.tar)",
             "BAZEL_OUTPUT_BASE": _escape_make_variables(OUTPUT_BASE),
             "BAZEL_WORKSPACE_ROOT": _escape_make_variables(WORKSPACE_ROOT),

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
 # Builds '$OUTPUT' of '$PACKAGE' of the flake in 'test/package/flake/' for the
-# test named '$TEST', and writes the log, with whether `flake_package` fetches
-# or builds it, to '$OUT'. If '$REQUIRE_CACHE_FETCH' is set, the build fails
-# instead of building the package. If '$NEEDS_LOCKFILE' is set,
+# test named '$TEST'. With 'SKYFLAKE_VERBOSE', `flake_package` prints whether it
+# fetches or builds the output. If '$REQUIRE_CACHE_FETCH' is set, the build
+# fails instead of building the package. If '$NEEDS_LOCKFILE' is set,
 # `bazel mod deps` records the store paths in the lockfile first.
 
 set -euo pipefail
@@ -20,10 +20,10 @@ if [[ "$EXPECT" == fetch ]]; then
 fi
 
 mkdir -p package_test/flake
-cp "$EXECUTION_ROOT/$WORKSPACE_BAZELRC" package_test/.bazelrc
-cp "$EXECUTION_ROOT/$MODULE" package_test/MODULE.bazel
+cp "$RUNFILES_DIR/$WORKSPACE_BAZELRC" package_test/.bazelrc
+cp "$RUNFILES_DIR/$MODULE" package_test/MODULE.bazel
 touch package_test/BUILD.bazel
-cp "$EXECUTION_ROOT/$FLAKE" package_test/flake/flake.nix
+cp "$RUNFILES_DIR/$FLAKE" package_test/flake/flake.nix
 printf %s "$TEST" > package_test/flake/name
 echo "$TEST $(date +%s)" > package_test/flake/timestamp
 cd package_test
@@ -55,5 +55,4 @@ fi
   --lockfile_mode="$lockfile_mode" \
   --repo_env=SKYFLAKE_VERBOSE=1 \
   --repo_env=SKYFLAKE_REQUIRE_CACHE_FETCH="${REQUIRE_CACHE_FETCH:-}" \
-  "@test//package:$FILE" \
-  2>&1 | tee "$OUT" || [[ -n "${REQUIRE_CACHE_FETCH:-}" ]]
+  "@test//package:$FILE" || [[ -n "${REQUIRE_CACHE_FETCH:-}" ]]
