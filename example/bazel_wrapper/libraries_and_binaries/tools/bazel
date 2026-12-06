@@ -27,7 +27,7 @@
 set -euo pipefail
 
 readonly package='default'
-readonly shell_package='bash'
+readonly bash_as_shell_executable=true
 readonly ld_library_path=true
 nix_options=(
   '--option' 'extra-substituters' 'https://oliverlee.cachix.org'
@@ -109,17 +109,15 @@ if [[ ! -f "$state_dir/hash" || "$(< "$state_dir/hash")" != "$files_hash" ]]; th
     FLAKE_DIR="$flake_dir" \
     LOCKFILE="$lockfile" \
     PACKAGE="$package" \
-    SHELL_PACKAGE="$shell_package" \
       nix_command eval --impure --raw --expr '
-# Returns the system, and the store paths of `package` and `shellPackage` which
-# are encoded in `MODULE.bazel.lock`. Bazel 8.5 and later record the fetch
+# Returns the system, and the store path of `package` encoded in
+# `MODULE.bazel.lock`. Bazel 8.5 and later record the fetch
 # paths as facts; earlier versions record them as JSON in the `fetch_paths`
 # attribute of the repository of the extension.
 {
   flakeDir,
   lockfile,
   package,
-  shellPackage,
 }:
 let
   inherit (builtins)
@@ -170,22 +168,19 @@ let
         )
           paths
       );
-  out = name: if name == "" then "" else systemPaths.${name}.out or "";
 in
 builtins.concatStringsSep ";" [
   system
-  (out package)
-  (out shellPackage)
+  (systemPaths.${package}.out or "")
 ]
 ' --apply '
         storePaths: storePaths {
           flakeDir = builtins.getEnv "FLAKE_DIR";
           lockfile = builtins.getEnv "LOCKFILE";
           package = builtins.getEnv "PACKAGE";
-          shellPackage = builtins.getEnv "SHELL_PACKAGE";
         }'
   )
-  IFS=';' read -r system package_store_path shell_package_store_path <<< "$store_paths"
+  IFS=';' read -r system package_store_path <<< "$store_paths"
 
   rm -rf "$state_dir"
   mkdir -p "$state_dir"
@@ -197,13 +192,12 @@ builtins.concatStringsSep ";" [
     "common --repo_env=PATH=$env_path/bin"
   )
 
-  if [[ -n "$shell_package" ]]; then
-    shell_path=$(realise "$shell_package" "$state_dir/shell" "$shell_package_store_path")
-    if [[ ! "$env_path/bin/bash" -ef "$shell_path/bin/bash" ]]; then
-      echo "bin/bash of package $package isn't bin/bash of package $shell_package" >&2
+  if [[ "$bash_as_shell_executable" == true ]]; then
+    if [[ ! -x "$env_path/bin/bash" ]]; then
+      echo "package $package has no bin/bash for --shell_executable" >&2
       exit 1
     fi
-    rc+=("common --shell_executable=$shell_path/bin/bash")
+    rc+=("common --shell_executable=$env_path/bin/bash")
   fi
 
   if [[ "$ld_library_path" == true ]]; then

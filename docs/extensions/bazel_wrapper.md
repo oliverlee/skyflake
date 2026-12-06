@@ -27,8 +27,8 @@ bazel_wrapper = use_extension(
     dev_dependency = True,
 )
 bazel_wrapper.flake(
+    bash_as_shell_executable = True,
     flake_file = "//tools:nix/bazel-wrapper/flake.nix",
-    shell_executable = "bash",
 )
 ```
 
@@ -49,9 +49,6 @@ bazel_wrapper.flake(
     ];
     pathsToLink = [ "/bin" ];
   };
-
-  # `shell_executable = "bash"`: Bazel runs `bin/bash` of this package.
-  inherit (pkgs) bash;
 }
 ```
 
@@ -79,9 +76,9 @@ instead.
 
 ```starlark
 bazel_wrapper.flake(
+    bash_as_shell_executable = True,
     flake_file = "//tools:nix/bazel-wrapper/flake.nix",
     ld_library_path = True,
-    shell_executable = "bash",
 )
 ```
 
@@ -119,8 +116,6 @@ bazel_wrapper.flake(
       "/lib"
     ];
   };
-
-  inherit (pkgs) bash;
 }
 ```
 
@@ -143,7 +138,7 @@ bazel_wrapper.flake(
 
 <pre>
 bazel_wrapper = use_extension("@skyflake//extensions:bazel_wrapper.bzl", "bazel_wrapper")
-bazel_wrapper.flake(<a href="#bazel_wrapper.flake-flake_file">flake_file</a>, <a href="#bazel_wrapper.flake-ld_library_path">ld_library_path</a>, <a href="#bazel_wrapper.flake-nix_config">nix_config</a>, <a href="#bazel_wrapper.flake-package">package</a>, <a href="#bazel_wrapper.flake-shell_executable">shell_executable</a>)
+bazel_wrapper.flake(<a href="#bazel_wrapper.flake-bash_as_shell_executable">bash_as_shell_executable</a>, <a href="#bazel_wrapper.flake-flake_file">flake_file</a>, <a href="#bazel_wrapper.flake-ld_library_path">ld_library_path</a>, <a href="#bazel_wrapper.flake-nix_config">nix_config</a>, <a href="#bazel_wrapper.flake-package">package</a>)
 </pre>
 
 Generates `tools/bazel` to run Bazel with the `PATH` and the shell executable of the packages of a flake. See `bazel_wrapper.bzl`.
@@ -161,10 +156,10 @@ Declares the flake of `tools/bazel`. This can only be used once by a dev depende
 
 | Name  | Description | Type | Mandatory | Default |
 | :------------- | :------------- | :------------- | :------------- | :------------- |
+| <a id="bazel_wrapper.flake-bash_as_shell_executable"></a>bash_as_shell_executable |  If true, `bin/bash` of `package` is the `--shell_executable` of Bazel   | Boolean | optional |  `False`  |
 | <a id="bazel_wrapper.flake-flake_file"></a>flake_file |  `flake.nix` of the flake. Every file in its directory is part of the flake.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
 | <a id="bazel_wrapper.flake-ld_library_path"></a>ld_library_path |  If true, `lib/` of `package` is the `LD_LIBRARY_PATH` of the actions and the repository rules of Bazel, e.g. for prebuilt binaries that load shared libraries   | Boolean | optional |  `False`  |
 | <a id="bazel_wrapper.flake-nix_config"></a>nix_config |  Nix settings for fetching and building the packages, e.g. `{"extra-substituters": "<url>"}`   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> String</a> | optional |  `{}`  |
 | <a id="bazel_wrapper.flake-package"></a>package |  `bin/` of this package of the flake is the `PATH` of Bazel, its actions, and its repository rules, e.g. a `buildEnv` of the tools used by Bazel   | String | optional |  `"default"`  |
-| <a id="bazel_wrapper.flake-shell_executable"></a>shell_executable |  `bin/bash` of this package of the flake is the `--shell_executable` of Bazel. Must provide the `bin/bash` of `package`.   | String | optional |  `""`  |
 
 

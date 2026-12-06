@@ -1,12 +1,11 @@
-# Returns the system, and the store paths of `package` and `shellPackage` which
-# are encoded in `MODULE.bazel.lock`. Bazel 8.5 and later record the fetch
+# Returns the system, and the store path of `package` encoded in
+# `MODULE.bazel.lock`. Bazel 8.5 and later record the fetch
 # paths as facts; earlier versions record them as JSON in the `fetch_paths`
 # attribute of the repository of the extension.
 {
   flakeDir,
   lockfile,
   package,
-  shellPackage,
 }:
 let
   inherit (builtins)
@@ -57,10 +56,8 @@ let
         )
           paths
       );
-  out = name: if name == "" then "" else systemPaths.${name}.out or "";
 in
 builtins.concatStringsSep ";" [
   system
-  (out package)
-  (out shellPackage)
+  (systemPaths.${package}.out or "")
 ]

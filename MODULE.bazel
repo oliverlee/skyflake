@@ -116,12 +116,12 @@ bazel_wrapper_dev = use_extension(
     dev_dependency = True,
 )
 bazel_wrapper_dev.flake(
+    bash_as_shell_executable = True,
     flake_file = "//tools:nix/bazel-wrapper/flake.nix",
     nix_config = {
         "extra-substituters": "https://oliverlee.cachix.org",
         "extra-trusted-public-keys": "oliverlee.cachix.org-1:58fy+wCReIwjmQiTslvrmWkNrQwbhpuoqqelrwGyzf8=",
     },
-    shell_executable = "bash",
 )
 
 bazel_binaries = use_extension(

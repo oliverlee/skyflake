@@ -14,7 +14,7 @@
   },
   "localOverrideHashes": {
     "bazel_tools": "1ae69322ac3823527337acf02016e8ee95813d8d356f47060255b8956fa642f0",
-    "skyflake": "6d7d1b6d854e43dfab8290f666bb380284c5a3e3ea7c6d5af7e1e1cf991d185f"
+    "skyflake": "781ff439a86515b21f90174f55bc08ef1a2506f7d1926fc611f1bd6fb67184ea"
   },
   "moduleDepGraph": {
     "<root>": {
@@ -3469,7 +3469,7 @@
     },
     "@@skyflake~//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "general": {
-        "bzlTransitiveDigest": "tYU6zwLWOKqOVQKo2nTC+hiotFvUobX9EtPZLA6OVpE=",
+        "bzlTransitiveDigest": "YKTFYfxz/6EjlZfJjlmQ7sdwQmcPTUDkw8dDJbhUNCs=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},

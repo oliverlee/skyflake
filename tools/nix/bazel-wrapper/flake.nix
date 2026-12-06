@@ -19,8 +19,6 @@
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
-          inherit (pkgs) bash;
-
           default = pkgs.buildEnv {
             name = "bazel-env";
             # `git` instead of `gitMinimal` depends on perl and python3. On

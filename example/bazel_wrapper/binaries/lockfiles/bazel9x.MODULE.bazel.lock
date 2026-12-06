@@ -468,43 +468,20 @@
   },
   "facts": {
     "@@skyflake+//extensions:bazel_wrapper.bzl%bazel_wrapper": {
-      "sha256-e8qxGONnQBIgiN07TawgRhpa4pZbBRmaRjd0Desb/mc=": {
-        "hash": "sha256-e8qxGONnQBIgiN07TawgRhpa4pZbBRmaRjd0Desb/mc=",
+      "sha256-gOWZXudL1Z/vSGAUMNC2F483To4DMzcRoVwJr1hGGuA=": {
+        "hash": "sha256-gOWZXudL1Z/vSGAUMNC2F483To4DMzcRoVwJr1hGGuA=",
         "store_paths": {
           "aarch64-darwin": {
-            "bash": {
-              "dev": "/nix/store/90h1vvbvnixj07vwg789gpmr5l5pg47k-bash-interactive-5.3p9-dev",
-              "doc": "/nix/store/9fxmamv3m2zw06lqc2xdyv561djwagqf-bash-interactive-5.3p9-doc",
-              "info": "/nix/store/c3cmnyaq4vw378m3admrpqhwp6ygbbjj-bash-interactive-5.3p9-info",
-              "man": "/nix/store/0p28znb8d7c4a9nicivsl33dsjqgg4jd-bash-interactive-5.3p9-man",
-              "out": "/nix/store/spz5lsild4lzvgzl83va7zx03kmwqkf4-bash-interactive-5.3p9"
-            },
             "default": {
               "out": "/nix/store/wbiw4agxjm3gcnpvg3lmny19dz42hqdy-bazel-env"
             }
           },
           "aarch64-linux": {
-            "bash": {
-              "debug": "/nix/store/hmhjs91ivcmr114wz3ccpx9w9hidzdrw-bash-interactive-5.3p9-debug",
-              "dev": "/nix/store/l5p1f986y2jw9pb7p4avzxi3asf0ybc5-bash-interactive-5.3p9-dev",
-              "doc": "/nix/store/bg0rjy21vvcjjasigsb13swg269sw80z-bash-interactive-5.3p9-doc",
-              "info": "/nix/store/7mcxdiipyjix35w0la364bc7hxh05dim-bash-interactive-5.3p9-info",
-              "man": "/nix/store/w1yp9j09hxjn14jrm0ig58h08zr9b512-bash-interactive-5.3p9-man",
-              "out": "/nix/store/rz4f9yygpc0f366mqdmv1vysrnv15nnj-bash-interactive-5.3p9"
-            },
             "default": {
               "out": "/nix/store/mj73kb94q1zlsarzkdd56bxjg63cr3rb-bazel-env"
             }
           },
           "x86_64-linux": {
-            "bash": {
-              "debug": "/nix/store/v7x6dhdl06h8hf272nnhgmi1dkqks42x-bash-interactive-5.3p9-debug",
-              "dev": "/nix/store/dn24vj34pasdabj8cgki2nz74mvipbvp-bash-interactive-5.3p9-dev",
-              "doc": "/nix/store/gjxvyrw1j9ndvdakfz8bywpfwvcxlasi-bash-interactive-5.3p9-doc",
-              "info": "/nix/store/4n8zxbq6876qvgj711d73b8ghf26cx2z-bash-interactive-5.3p9-info",
-              "man": "/nix/store/27a5b3hv4wasmz2j287prm5cq6xik98m-bash-interactive-5.3p9-man",
-              "out": "/nix/store/9g53s4a9kv7k5xbfjhyaxjymgw62di6r-bash-interactive-5.3p9"
-            },
             "default": {
               "out": "/nix/store/l6hb5nw2awzqkiscaw7k9i94ldrjbnr7-bazel-env"
             }
