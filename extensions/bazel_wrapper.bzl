@@ -62,6 +62,8 @@ extension.
   store paths of the packages. Add `.skyflake/` to `.gitignore`, and to
   `.bazelignore` to keep `//...` from following the symlinks into `/nix/store`.
 - The store paths are recorded in `MODULE.bazel.lock`.
+- With `SKYFLAKE_SKIP_WRAPPER` set, `tools/bazel` doesn't run Bazel with the
+  `PATH` from the flake package.
 - Use a different flake than the flakes of `nix_packages.flake` to avoid
   unnecessary Nix evaluations.
 

@@ -1,0 +1,20 @@
+load("@bazel_binaries//:defs.bzl", "bazel_binaries")
+load("//test:bazel_integration_test.bzl", "bazel_integration_test")
+
+# `_pinned` groups the test with the other tests of the pinned Bazel version in
+# CI
+bazel_integration_test(
+    name = "skip_wrapper_pinned",
+    bazel_binary = bazel_binaries.label(bazel_binaries.versions.current),
+    data = [
+        ".bazelrc",
+        "BUILD.bazel.tpl",
+        "@skyflake_bazel_wrapper//:bazel",
+    ],
+    env = {
+        "WORKSPACE_BAZELRC": "$(rlocationpath .bazelrc)",
+        "WORKSPACE_BUILD": "$(rlocationpath BUILD.bazel.tpl)",
+        "WRAPPER": "$(rlocationpath @skyflake_bazel_wrapper//:bazel)",
+    },
+    runner = "skip_wrapper.bash",
+)
