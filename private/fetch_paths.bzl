@@ -1,14 +1,10 @@
 """Helpers that evaluate and record the fetch paths of flakes in module extensions."""
 
-load(":nix.bzl", "nix")
+load(":nix.bzl", "EVAL_TIMEOUT_SECONDS", "nix")
 
 visibility("//...")
 
 _FETCH_PATHS_NIX = Label("//private:fetch_paths.nix")
-
-# Evaluating the fetch paths evaluates the flake for every system it lists.
-# This fetches the inputs of the flake, e.g. nixpkgs.
-_EVAL_TIMEOUT_SECONDS = 30 * 60
 
 _EVAL_EXPR = """
 (import {fetch_paths_nix}).{function} {dir}
@@ -38,7 +34,7 @@ def eval_flake_dir(mctx, function, dir):
                 fetch_paths_nix = json.encode(str(mctx.path(_FETCH_PATHS_NIX))),
             ),
         ],
-        timeout = _EVAL_TIMEOUT_SECONDS,
+        timeout = EVAL_TIMEOUT_SECONDS,
     )
     if result.return_code != 0:
         fail("failed to evaluate {} of {}:\n{}".format(

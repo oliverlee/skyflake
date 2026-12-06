@@ -3,7 +3,7 @@
 load(":fetch_paths.bzl", "eval_flake_dir")
 load(":flake.bzl", "make_flake")
 load(":flake_tag_attrs.bzl", "NIX_PACKAGES_FLAKE_ATTRS")
-load(":nix.bzl", "last_line", "nix")
+load(":nix.bzl", "METADATA_TIMEOUT_SECONDS", "last_line", "nix")
 load(":package_tag.bzl", "make_package_tag")
 
 visibility("//...")
@@ -199,7 +199,11 @@ def _check_inputs(mctx, tag):
       tag: The `inline_flake` tag.
     """
     for name, url in sorted(tag.inputs.items()):
-        result = nix(mctx, ["flake", "metadata", "--json", "--no-update-lock-file", url])
+        result = nix(
+            mctx,
+            ["flake", "metadata", "--json", "--no-update-lock-file", url],
+            timeout = METADATA_TIMEOUT_SECONDS,
+        )
         if result.return_code != 0:
             if "--no-update-lock-file" in result.stderr:
                 fail((
