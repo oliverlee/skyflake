@@ -1,0 +1,48 @@
+load("@bazel_binaries//:defs.bzl", "bazel_binaries")
+load("@bazel_lib//lib:testing.bzl", "assert_contains")
+load("//tools/nested_bazel:nested_bazel_action.bzl", "nested_bazel_action")
+
+_TESTS = {
+    "bare_name": "inline flake test has package a without an input, and no nixpkgs input",
+    "build": "a from packages, b from legacyPackages",
+    "collision": "inline flake test has packages local#a and local#nested.a, both named a",
+    "unlocked": "input local of inline flake test has no flake.lock that locks all of its inputs",
+    "unpinned": "input local of inline flake test doesn't pin a commit",
+}
+
+[
+    (
+        nested_bazel_action(
+            name = test_name + "_log",
+            out = test_name + ".log",
+            bazel_binary = bazel_binaries.label(bazel_binaries.versions.current),
+            data = [
+                ".bazelrc",
+                "BUILD.bazel.tpl",
+                "MODULE.bazel." + test,
+                "input/flake.nix",
+                "unlocked/flake.nix",
+            ],
+            env = {
+                "EXPECT": "build" if test == "build" else "fail",
+                "INPUT_FLAKE": "$(execpath input/flake.nix)",
+                "MODULE": "$(execpath MODULE.bazel.{})".format(test),
+                "TEST": test_name,
+                "UNLOCKED_FLAKE": "$(execpath unlocked/flake.nix)",
+                "WORKSPACE_BAZELRC": "$(execpath .bazelrc)",
+                "WORKSPACE_BUILD": "$(execpath BUILD.bazel.tpl)",
+            },
+            runner = "inline_flake.bash",
+            tags = ["manual"],
+        ),
+        assert_contains(
+            name = test_name,
+            actual = test_name + "_log",
+            expected = expected,
+        ),
+    )
+    for test, expected in _TESTS.items()
+    # `_pinned` groups the test with the other tests of the pinned Bazel
+    # version in CI
+    for test_name in ["inline_flake_{}_pinned".format(test)]
+]

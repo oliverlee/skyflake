@@ -117,13 +117,76 @@ use_repo(nix_packages, "zlib")
 
 `@zlib` is the `cc_library`.
 
+## Inline flakes
+
+`inline_flake` declares a flake from flake inputs and a list of packages in
+`MODULE.bazel`, without a `flake.nix`:
+
+```starlark
+nix_packages.inline_flake(
+    name = "nixpkgs",
+    inputs = {"nixpkgs": "github:NixOS/nixpkgs/<commit>"},
+    packages = {
+        "diffutils": [
+            "cmp",
+            "diff",
+        ],
+        "hello": ["hello"],
+    },
+)
+use_repo(nix_packages, "nixpkgs")
+```
+
+`@nixpkgs//hello` is a `native_binary` of `bin/hello` in the `hello` package,
+and `@nixpkgs//diffutils:cmp` of `bin/cmp` in the `diffutils` package.
+
+A key of `packages` is a package entry, like the installable of
+`nix build <input>#<attribute path>`:
+
+- `mytools#formatter` is the package `formatter` of the input `mytools`.
+- An entry without `#`, e.g. `hello`, is a package of the `nixpkgs` input. An
+  entry without `#` and without a `nixpkgs` input is an error.
+- Like `nix build`, the extension looks up the attribute path in
+  `packages.<system>` of the input, then in `legacyPackages.<system>`. The path
+  may have dots, e.g. `python3Packages.black`.
+- The package in the hub repository is named after the last attribute of the
+  path, e.g. `@nixpkgs//black` for `python3Packages.black`. Two entries with the
+  same last attribute are an error.
+
+A `package` tag can name an `inline_flake` tag in `flake`. Its `package` is then
+a package entry, and defaults to `name`. A `package` tag declares a package with
+another name, e.g. after a collision, or a package with custom targets:
+
+```starlark
+nix_packages.package(
+    name = "black_mytools",
+    binaries = ["black"],
+    flake = "nixpkgs",
+    package = "mytools#black",
+)
+```
+
+`@nixpkgs//black_mytools:black` is `bin/black` of `black` of the input
+`mytools`.
+
+Each input must pin a commit, e.g. `github:NixOS/nixpkgs/<commit>`. If an
+input has inputs of its own, its `flake.lock` must lock all of them. Otherwise,
+a package built from the flake may use other versions of those inputs than the
+recorded store paths.
+
+`DEFAULT_SYSTEMS` in `@skyflake//extensions:nix_packages.bzl` is the default of
+`systems`.
+
+For anything beyond a list of packages, e.g. an overlay or `config`, use a
+`flake` tag.
+
 ## Lockfile
 
 The extension evaluates the flake ahead of time and saves the store path of each
 package for each system in `MODULE.bazel.lock`. Builds on other machines fetch
 the saved store paths without evaluating the flake. If the store paths are
-missing, e.g. without a lockfile, or stale after a change to the flake
-directory, the extension evaluates the flake again. With
+missing, e.g. without a lockfile, or stale after a change to the flake directory
+or to an `inline_flake` tag, the extension evaluates the flake again. With
 `--lockfile_mode=update`, the default, Bazel saves the new store paths in the
 lockfile. With `--lockfile_mode=error`, e.g. in CI, Bazel fails instead.
 
@@ -152,33 +215,21 @@ can't be fetched from a binary cache.
 """
 
 load("//private:fetch_paths.bzl", "extension_metadata", "fetch_paths_of")
+load("//private:flake.bzl", "make_flake")
 load("//private:flake_dir.bzl", "flake_dir")
 load("//private:flake_package.bzl", "flake_package")
+load("//private:flake_tag_attrs.bzl", "NIX_PACKAGES_FLAKE_ATTRS")
 load("//private:hub.bzl", "hub")
+load("//private:inline_flake.bzl", "inline_flake_tag", "inline_flakes_of", _DEFAULT_SYSTEMS = "DEFAULT_SYSTEMS")
+
+DEFAULT_SYSTEMS = _DEFAULT_SYSTEMS
 
 _flake = tag_class(
-    attrs = {
-        "name": attr.string(
-            mandatory = True,
-            doc = "Name of the hub repository of the flake, which `package` " +
-                  "tags of this module also use for the flake",
-        ),
-        "build_timeout": attr.int(
-            default = 30 * 60,
-            doc = "Timeout in seconds to build an output from the flake",
-        ),
-        "fetch_timeout": attr.int(
-            default = 10 * 60,
-            doc = "Timeout in seconds to fetch an output from a binary cache",
-        ),
+    attrs = NIX_PACKAGES_FLAKE_ATTRS | {
         "flake_file": attr.label(
             mandatory = True,
             doc = "`flake.nix` of the flake. Every file in its directory " +
                   "is part of the flake.",
-        ),
-        "nix_config": attr.string_dict(
-            doc = "Nix settings for fetching and building the packages, " +
-                  "e.g. `{\"extra-substituters\": \"<url>\"}`",
         ),
     },
     doc = "Declares a flake",
@@ -201,7 +252,7 @@ _package = tag_class(
         ),
         "flake": attr.string(
             mandatory = True,
-            doc = "Name of a `flake` tag of this module",
+            doc = "Name of a `flake` or `inline_flake` tag in this module",
         ),
         "outputs": attr.string_list(
             default = ["out"],
@@ -213,7 +264,8 @@ _package = tag_class(
         ),
         "package": attr.string(
             doc = "Name of the package in the `packages` output of the " +
-                  "flake. Defaults to `name`.",
+                  "flake, or a package entry for an `inline_flake` tag. " +
+                  "Defaults to `name`.",
         ),
         "repo_name": attr.string(
             doc = "Name of the repository of the package, for `use_repo`. " +
@@ -351,15 +403,33 @@ def _nix_packages_impl(mctx):
                 flake_file = flake.flake_file,
                 facts = facts or {},
             )
-            recorded[hash] = fetch_paths
-            flakes[flake.name] = struct(
-                fetch_paths = fetch_paths,
-                repos = {},
+            flakes[flake.name] = make_flake(
                 tag = flake,
-                targets = {},
+                hash = hash,
+                fetch_paths = fetch_paths,
             )
 
-        for package in module.tags.package:
+        inline_flake_tags = {}
+        for tag in module.tags.inline_flake:
+            if tag.name in flakes or tag.name in inline_flake_tags:
+                fail("module {module} declares flake {flake} more than once".format(
+                    module = module.name,
+                    flake = tag.name,
+                ))
+            _claim(repos, module = module, name = tag.name)
+            inline_flake_tags[tag.name] = tag
+
+        inline_flakes, inline_packages = inline_flakes_of(
+            mctx,
+            tags = inline_flake_tags,
+            module = module,
+            facts = facts or {},
+        )
+        flakes.update(inline_flakes)
+        for flake in flakes.values():
+            recorded[flake.hash] = flake.fetch_paths
+
+        for package in inline_packages + module.tags.package:
             if package.flake not in flakes:
                 fail("module {} does not declare flake {}".format(
                     module.name,
@@ -379,14 +449,22 @@ def _nix_packages_impl(mctx):
             _claim(repos, module = module, name = repo)
             flake.repos[package.name] = repo
             flake.targets[package.name] = _targets(module, package)
-            flake_package_name = package.package or package.name
+
+            # A `package` tag that names an `inline_flake` tag has a package
+            # entry in `package`, e.g. `mytools#black`. The generated flake
+            # names the package by its `name` instead.
+            if flake.generated_files:
+                flake_package_name = package.name
+            else:
+                flake_package_name = package.package or package.name
             flake_package(
                 name = repo,
                 build_file_content = _build_file_content(package),
                 build_timeout = flake.tag.build_timeout,
                 fetch_paths = json.encode(_package_fetch_paths(flake.fetch_paths, flake_package_name)),
                 fetch_timeout = flake.tag.fetch_timeout,
-                flake_file = flake.tag.flake_file,
+                flake_file = None if flake.generated_files else flake.tag.flake_file,
+                inline_flake_files = flake.generated_files or {},
                 nix_config = flake.tag.nix_config,
                 outputs = package.outputs,
                 package = flake_package_name,
@@ -405,6 +483,7 @@ nix_packages = module_extension(
     implementation = _nix_packages_impl,
     tag_classes = {
         "flake": _flake,
+        "inline_flake": inline_flake_tag,
         "package": _package,
     },
     doc = (

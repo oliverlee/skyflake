@@ -140,9 +140,10 @@ load("@bazel_skylib//lib:paths.bzl", "paths")
 load("//private:bazel_wrapper_repo.bzl", "bazel_wrapper_repo")
 load("//private:fetch_paths.bzl", "extension_metadata", "fetch_paths_of")
 load("//private:flake_dir.bzl", "flake_dir")
+load("//private:flake_tag_attrs.bzl", "COMMON_FLAKE_ATTRS")
 
 _flake = tag_class(
-    attrs = {
+    attrs = COMMON_FLAKE_ATTRS | {
         "flake_file": attr.label(
             mandatory = True,
             doc = "`flake.nix` of the flake. Every file in its directory " +
@@ -152,10 +153,6 @@ _flake = tag_class(
             doc = "If true, `lib/` of `package` is the `LD_LIBRARY_PATH` " +
                   "of the actions and the repository rules of Bazel, e.g. " +
                   "for prebuilt binaries that load shared libraries",
-        ),
-        "nix_config": attr.string_dict(
-            doc = "Nix settings for fetching and building the packages, " +
-                  "e.g. `{\"extra-substituters\": \"<url>\"}`",
         ),
         "package": attr.string(
             default = "default",
@@ -184,11 +181,10 @@ def _repo_attrs(mctx, *, tag, facts):
     Args:
       mctx: The module context.
       tag: The `flake` tag.
-      facts: Facts of a previous evaluation of the extension.
+      facts: Facts recorded by the previous evaluation of the extension.
 
     Returns:
-      A tuple of the NAR hash of the flake, its fetch paths, and a dict of the
-      attributes.
+      `(nar-hash(flake), fetch-paths(flake), {attribute: value})`
     """
 
     # `tools/bazel` is in the workspace of the root module. Bazel ignores the

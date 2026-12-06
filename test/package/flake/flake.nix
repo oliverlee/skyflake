@@ -10,8 +10,11 @@
         "aarch64-darwin"
       ];
 
-      # A sandbox provides only `/bin/sh`, which may not have `mkdir`: the output
-      # is a file, in an output other than `out`.
+      # The packages don't depend on nixpkgs, to avoid fetching and evaluating
+      # it in the test. Without coreutils, the builder can write a file but
+      # not a directory. A file can't be `out`: `flake_package` links the
+      # contents of `out` at the repository root. The package writes its file
+      # to a `data` output.
       package =
         name: content: system:
         derivation {

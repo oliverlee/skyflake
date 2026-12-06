@@ -2729,6 +2729,38 @@
             }
           }
         }
+      },
+      "sha256-mXlHB35niEQkQ9c8YNWa+UG0jz1IJDmT17hTA43uSVk=": {
+        "hash": "sha256-mXlHB35niEQkQ9c8YNWa+UG0jz1IJDmT17hTA43uSVk=",
+        "store_paths": {
+          "aarch64-darwin": {
+            "diffutils": {
+              "info": "/nix/store/pjmkma4wlkgxq0vyphvla7ra9jridgm2-diffutils-3.12-info",
+              "out": "/nix/store/mnyxxp6qsgavv4413fx6rg7jvqygk8q5-diffutils-3.12"
+            },
+            "hello": {
+              "out": "/nix/store/39d1dayyys20hmc4mzliz43m8gnrj5bc-hello-2.12.3"
+            }
+          },
+          "aarch64-linux": {
+            "diffutils": {
+              "info": "/nix/store/v5gn2l2rb273zj2yqg717iap5ihkl6da-diffutils-3.12-info",
+              "out": "/nix/store/4pgvcqkkimlhv6p9vhnarjkr9rhrxpvn-diffutils-3.12"
+            },
+            "hello": {
+              "out": "/nix/store/67xf635fy5p8pryn15rwfc5iz63gk0kx-hello-2.12.3"
+            }
+          },
+          "x86_64-linux": {
+            "diffutils": {
+              "info": "/nix/store/xaql53d2zg83wqbgpw10g2yah6xsg456-diffutils-3.12-info",
+              "out": "/nix/store/82v57x7crgk014ikixd9p0v3rxg1ixkn-diffutils-3.12"
+            },
+            "hello": {
+              "out": "/nix/store/vmg6xkpgylls4kmzd2di3w4886c34bwp-hello-2.12.3"
+            }
+          }
+        }
       }
     }
   },

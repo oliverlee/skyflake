@@ -3437,7 +3437,7 @@
     },
     "@@skyflake~//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "general": {
-        "bzlTransitiveDigest": "IE+kto/pQihv6wBK0KC7usHMvx/AKzjiaE9akxJ3vnQ=",
+        "bzlTransitiveDigest": "AfspUU9qIWszK5XWTGW2mK3IW6S55bbhIHBu9fCrX0o=",
         "recordedFileInputs": {
           "@@//tools/bazel_wrapper/flake.lock": "9f1e6b57b5d023c108c9ffca8befcb3c7397f170e3830c188ff6a0666cef1e40",
           "@@skyflake~//private/fetch_paths.nix": "1a7d772fb4f763648faa49c96ac2565db658ec9c770a3fcc0debde970a36edf6",

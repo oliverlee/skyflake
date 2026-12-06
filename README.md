@@ -32,6 +32,25 @@ use_repo(nix_packages, "nixpkgs")
 bazelisk run @nixpkgs//hello
 ```
 
+Without a `flake.nix`, an `inline_flake` tag declares the inputs and packages
+of a flake in `MODULE.bazel`. Each input pins a commit.
+
+```starlark
+nix_packages.inline_flake(
+    name = "tools",
+    inputs = {"nixpkgs": "github:nixos/nixpkgs/0dc498bfe49baeb18b0f9891e800b53bb2603193"},
+    packages = {
+        "diffutils": ["cmp", "diff"],
+        "hello": ["hello"],
+    },
+)
+use_repo(nix_packages, "tools")
+```
+
+```sh
+bazelisk run @tools//diffutils:diff -- --version
+```
+
 ## `bazel_wrapper`
 
 Generates a [`tools/bazel`] script to run Bazel, its actions, and its

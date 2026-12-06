@@ -14,7 +14,7 @@ _EVAL_EXPR = """
 (import {fetch_paths_nix}).{function} {dir}
 """
 
-def _eval(mctx, function, dir):
+def eval_flake_dir(mctx, function, dir):
     """Evaluates a function of `fetch_paths.nix` for a flake directory.
 
     Args:
@@ -54,17 +54,17 @@ def fetch_paths_of(mctx, *, flake_file, facts):
     Args:
       mctx: The module context.
       flake_file: Label of `flake.nix`.
-      facts: Facts of a previous evaluation of the extension.
+      facts: Facts recorded by the previous evaluation of the extension.
 
     Returns:
-      A tuple of the NAR hash of the flake and its fetch paths.
+      `(nar-hash(flake), fetch-paths(flake))`
     """
 
     # a `path:` flake can't use a path with a symlink in it, e.g. a module
     # added with `local_path_override`
     dir = mctx.path(flake_file).realpath.dirname
 
-    scan = _eval(mctx, "scan", dir)
+    scan = eval_flake_dir(mctx, "scan", dir)
 
     # watch files in the main module (falsey `repo_name`)
     if not flake_file.repo_name:
@@ -74,7 +74,7 @@ def fetch_paths_of(mctx, *, flake_file, facts):
             mctx.watch(file)
 
     hash = scan["hash"]
-    fetch_paths = facts[hash] if hash in facts else _eval(mctx, "fetchPaths", dir)
+    fetch_paths = facts[hash] if hash in facts else eval_flake_dir(mctx, "fetchPaths", dir)
     return hash, fetch_paths
 
 def extension_metadata(mctx, *, facts, recorded):
@@ -83,7 +83,7 @@ def extension_metadata(mctx, *, facts, recorded):
     Args:
       mctx: The module context.
       facts: `mctx.facts`, or `None` before Bazel 8.5.
-      recorded: Fetch paths of each flake, by NAR hash.
+      recorded: `{nar-hash(flake): fetch-paths(flake)}`
 
     Returns:
       The result of `mctx.extension_metadata`.

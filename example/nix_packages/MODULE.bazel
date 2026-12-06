@@ -55,7 +55,18 @@ cc_library(
     repo_name = "zlib",
     targets = ["zlib"],
 )
-use_repo(nix_packages, "nixpkgs", "zlib")
+nix_packages.inline_flake(
+    name = "inline",
+    inputs = {"nixpkgs": "github:nixos/nixpkgs/0dc498bfe49baeb18b0f9891e800b53bb2603193"},
+    packages = {
+        "diffutils": [
+            "cmp",
+            "diff",
+        ],
+        "hello": ["hello"],
+    },
+)
+use_repo(nix_packages, "inline", "nixpkgs", "zlib")
 
 # lets `build_file_content` of the packages load `rules_cc`
 inject_repo(nix_packages, "rules_cc")
