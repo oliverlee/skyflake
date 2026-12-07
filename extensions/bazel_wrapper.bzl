@@ -25,8 +25,8 @@ bazel_wrapper = use_extension(
     dev_dependency = True,
 )
 bazel_wrapper.flake(
+    bash_as_shell_executable = True,
     flake_file = "//tools:nix/bazel-wrapper/flake.nix",
-    shell_executable = "bash",
 )
 ```
 
@@ -47,9 +47,6 @@ bazel_wrapper.flake(
     ];
     pathsToLink = [ "/bin" ];
   };
-
-  # `shell_executable = "bash"`: Bazel runs `bin/bash` of this package.
-  inherit (pkgs) bash;
 }
 ```
 
@@ -77,9 +74,9 @@ instead.
 
 ```starlark
 bazel_wrapper.flake(
+    bash_as_shell_executable = True,
     flake_file = "//tools:nix/bazel-wrapper/flake.nix",
     ld_library_path = True,
-    shell_executable = "bash",
 )
 ```
 
@@ -117,8 +114,6 @@ bazel_wrapper.flake(
       "/lib"
     ];
   };
-
-  inherit (pkgs) bash;
 }
 ```
 
@@ -144,6 +139,10 @@ load("//private:flake_tag_attrs.bzl", "COMMON_FLAKE_ATTRS")
 
 _flake = tag_class(
     attrs = COMMON_FLAKE_ATTRS | {
+        "bash_as_shell_executable": attr.bool(
+            doc = "If true, `bin/bash` of `package` is the " +
+                  "`--shell_executable` of Bazel",
+        ),
         "flake_file": attr.label(
             mandatory = True,
             doc = "`flake.nix` of the flake. Every file in its directory " +
@@ -159,11 +158,6 @@ _flake = tag_class(
             doc = "`bin/` of this package of the flake is the `PATH` of " +
                   "Bazel, its actions, and its repository rules, e.g. a " +
                   "`buildEnv` of the tools used by Bazel",
-        ),
-        "shell_executable": attr.string(
-            doc = "`bin/bash` of this package of the flake is the " +
-                  "`--shell_executable` of Bazel. Must provide the " +
-                  "`bin/bash` of `package`.",
         ),
     },
     doc = "Declares the flake of `tools/bazel`. This can only be used " +
@@ -197,24 +191,23 @@ def _repo_attrs(mctx, *, tag, facts):
 
     # A package may be missing for some systems. `bazel_wrapper_repo` fails on
     # those systems only.
-    for package in [tag.package, tag.shell_executable]:
-        if package and not [
-            packages
-            for packages in fetch_paths["store_paths"].values()
-            if "out" in packages.get(package, {})
-        ]:
-            fail("flake {} has no package {} with an out output".format(
-                tag.flake_file,
-                package,
-            ))
+    if not [
+        packages
+        for packages in fetch_paths["store_paths"].values()
+        if "out" in packages.get(tag.package, {})
+    ]:
+        fail("flake {} has no package {} with an out output".format(
+            tag.flake_file,
+            tag.package,
+        ))
 
     return hash, fetch_paths, {
+        "bash_as_shell_executable": tag.bash_as_shell_executable,
         "fetch_paths": json.encode(fetch_paths),
         "flake_dir": paths.join(tag.flake_file.package, dir),
         "ld_library_path": tag.ld_library_path,
         "nix_config": tag.nix_config,
         "package": tag.package,
-        "shell_package": tag.shell_executable,
     }
 
 def _bazel_wrapper_impl(mctx):

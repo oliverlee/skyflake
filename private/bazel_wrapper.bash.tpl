@@ -27,7 +27,7 @@
 set -euo pipefail
 
 readonly package=@@PACKAGE@@
-readonly shell_package=@@SHELL_PACKAGE@@
+readonly bash_as_shell_executable=@@BASH_AS_SHELL_EXECUTABLE@@
 readonly ld_library_path=@@LD_LIBRARY_PATH@@
 nix_options=(@@NIX_OPTIONS@@)
 
@@ -106,16 +106,14 @@ if [[ ! -f "$state_dir/hash" || "$(< "$state_dir/hash")" != "$files_hash" ]]; th
     FLAKE_DIR="$flake_dir" \
     LOCKFILE="$lockfile" \
     PACKAGE="$package" \
-    SHELL_PACKAGE="$shell_package" \
       nix_command eval --impure --raw --expr @@STORE_PATHS_EXPR@@ --apply '
         storePaths: storePaths {
           flakeDir = builtins.getEnv "FLAKE_DIR";
           lockfile = builtins.getEnv "LOCKFILE";
           package = builtins.getEnv "PACKAGE";
-          shellPackage = builtins.getEnv "SHELL_PACKAGE";
         }'
   )
-  IFS=';' read -r system package_store_path shell_package_store_path <<< "$store_paths"
+  IFS=';' read -r system package_store_path <<< "$store_paths"
 
   rm -rf "$state_dir"
   mkdir -p "$state_dir"
@@ -127,13 +125,12 @@ if [[ ! -f "$state_dir/hash" || "$(< "$state_dir/hash")" != "$files_hash" ]]; th
     "common --repo_env=PATH=$env_path/bin"
   )
 
-  if [[ -n "$shell_package" ]]; then
-    shell_path=$(realise "$shell_package" "$state_dir/shell" "$shell_package_store_path")
-    if [[ ! "$env_path/bin/bash" -ef "$shell_path/bin/bash" ]]; then
-      echo "bin/bash of package $package isn't bin/bash of package $shell_package" >&2
+  if [[ "$bash_as_shell_executable" == true ]]; then
+    if [[ ! -x "$env_path/bin/bash" ]]; then
+      echo "package $package has no bin/bash for --shell_executable" >&2
       exit 1
     fi
-    rc+=("common --shell_executable=$shell_path/bin/bash")
+    rc+=("common --shell_executable=$env_path/bin/bash")
   fi
 
   if [[ "$ld_library_path" == true ]]; then

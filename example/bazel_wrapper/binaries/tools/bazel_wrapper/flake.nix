@@ -38,9 +38,6 @@
             ];
             pathsToLink = [ "/bin" ];
           };
-
-          # the shell executable used by Bazel
-          inherit (pkgs) bash;
         }
       );
     };

@@ -1638,7 +1638,7 @@
     },
     "@@skyflake~//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "general": {
-        "bzlTransitiveDigest": "tYU6zwLWOKqOVQKo2nTC+hiotFvUobX9EtPZLA6OVpE=",
+        "bzlTransitiveDigest": "YKTFYfxz/6EjlZfJjlmQ7sdwQmcPTUDkw8dDJbhUNCs=",
         "usagesDigest": "qlMJiYqyu4ifWfpgw4w50sEb/OvlVJNu7ARPkYtpkgM=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},

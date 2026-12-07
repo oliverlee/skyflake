@@ -18,10 +18,10 @@ bazel_wrapper = use_extension(
     dev_dependency = True,
 )
 bazel_wrapper.flake(
+    bash_as_shell_executable = True,
     flake_file = "//tools:bazel_wrapper/flake.nix",
     nix_config = {
         "extra-substituters": "https://oliverlee.cachix.org",
         "extra-trusted-public-keys": "oliverlee.cachix.org-1:58fy+wCReIwjmQiTslvrmWkNrQwbhpuoqqelrwGyzf8=",
     },
-    shell_executable = "bash",
 )

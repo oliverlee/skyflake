@@ -59,18 +59,17 @@ def _env_bash(rctx, fetch_paths):
     """
     system = _nix_system(rctx)
     packages = fetch_paths["store_paths"].get(system, {})
-    for package in [rctx.attr.package, rctx.attr.shell_package]:
-        if package and "out" not in packages.get(package, {}):
-            fail("the flake in {} has no package {} with an out output for {}".format(
-                rctx.attr.flake_dir,
-                package,
-                system,
-            ))
+    if "out" not in packages.get(rctx.attr.package, {}):
+        fail("the flake in {} has no package {} with an out output for {}".format(
+            rctx.attr.flake_dir,
+            rctx.attr.package,
+            system,
+        ))
 
     expected_path = packages[rctx.attr.package]["out"] + "/bin"
     expected_shell = ""
-    if rctx.attr.shell_package:
-        expected_shell = packages[rctx.attr.shell_package]["out"] + "/bin/bash"
+    if rctx.attr.bash_as_shell_executable:
+        expected_shell = packages[rctx.attr.package]["out"] + "/bin/bash"
     expected_library_path = ""
     if rctx.attr.ld_library_path:
         expected_library_path = packages[rctx.attr.package]["out"] + "/lib"
@@ -98,11 +97,11 @@ def _bazel_wrapper_repo_impl(rctx):
         "bazel",
         Label("//private:bazel_wrapper.bash.tpl"),
         substitutions = {
+            "@@BASH_AS_SHELL_EXECUTABLE@@": "true" if rctx.attr.bash_as_shell_executable else "false",
             "@@FLAKE_DIR@@": shell.quote(rctx.attr.flake_dir),
             "@@LD_LIBRARY_PATH@@": "true" if rctx.attr.ld_library_path else "false",
             "@@NIX_OPTIONS@@": _nix_options(nix_config = rctx.attr.nix_config),
             "@@PACKAGE@@": shell.quote(rctx.attr.package),
-            "@@SHELL_PACKAGE@@": shell.quote(rctx.attr.shell_package),
             "@@STORE_PATHS_EXPR@@": shell.quote("\n" + rctx.read(Label("//private:bazel_wrapper_store_paths.nix"))),
         },
         executable = True,
@@ -125,6 +124,9 @@ exports_files(
 bazel_wrapper_repo = repository_rule(
     implementation = _bazel_wrapper_repo_impl,
     attrs = {
+        "bash_as_shell_executable": attr.bool(
+            doc = "`bin/bash` of `package` is the shell executable",
+        ),
         "fetch_paths": attr.string(
             doc = "JSON of the NAR hash of the flake directory and the store " +
                   "paths of its packages for each system. Without facts, " +
@@ -142,10 +144,6 @@ bazel_wrapper_repo = repository_rule(
         "package": attr.string(
             doc = "`bin/` of this package of the flake is the `PATH`. If " +
                   "empty, the repository fails to fetch.",
-        ),
-        "shell_package": attr.string(
-            doc = "`bin/bash` of this package of the flake is the shell " +
-                  "executable",
         ),
     },
     doc = "Generates `tools/bazel` to run Bazel with the packages of a flake",
