@@ -21,6 +21,44 @@ when a fetch fails or the record is stale, e.g. after an edit to the flake and
 before Bazel updates `MODULE.bazel.lock`. `tools/bazel` runs on every Bazel
 command, but only starts `nix` after a change to the flake directory.
 
+```mermaid
+%%{init: {"theme": "neutral", "flowchart": {"defaultRenderer": "elk", "curve": "linear", "padding": 6}, "themeVariables": {"fontFamily": "ui-sans-serif, system-ui, sans-serif", "edgeLabelBackground": "transparent"}}}%%
+flowchart TD
+    start["tools/bazel"] --> skip["skip?"]
+    skip -- yes --> host["Bazel with the host PATH"]
+    skip -- no --> changed["changed?"]
+    changed -- no --> bazel["Bazel with the PATH of the package"]
+    changed -- yes --> tag["tag?"]
+    tag -- flake --> matches["record matches?"]
+    tag -- inline_flake --> exists["record exists?"]
+    matches -- yes --> fetch["fetch?"]
+    matches -- no --> build["build"]
+    exists -- yes --> fetch
+    exists -- no --> fail["fail"]
+    fetch -- yes --> rc["write rc"]
+    fetch -- no --> build
+    build --> rc
+    rc --> bazel
+
+    classDef error stroke:#cf222e,color:#cf222e
+    class fail error
+```
+
+- **skip?**: `SKYFLAKE_SKIP_WRAPPER` is set.
+- **changed?**: the flake directory (`MODULE.bazel.lock` for an inline flake)
+  changed since the last run.
+- **tag?**: the `bazel_wrapper` tag in `MODULE.bazel`.
+- **record matches?**: `MODULE.bazel.lock` has a `bazel_wrapper` record with
+  the NAR hash of the flake directory.
+- **record exists?**: `MODULE.bazel.lock` has a `bazel_wrapper` record. The
+  record holds the inline flake, so it matches by construction.
+  `--lockfile_mode=error` catches a record that's stale against `MODULE.bazel`.
+- **fetch?**: fetch the store path of the package from a binary cache.
+- **build**: build the package from the flake.
+- **write rc**: write `.skyflake/bazelrc` with the `PATH` of the package, and
+  `--lockfile_mode=error` for an inline flake.
+- **fail**: print the bootstrap command.
+
 `MODULE.bazel`:
 
 ```starlark
