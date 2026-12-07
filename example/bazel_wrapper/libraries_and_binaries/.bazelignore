@@ -1,2 +1,1 @@
-tools/local_config
-.skyflake
+../example.bazelignore

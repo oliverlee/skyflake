@@ -1,0 +1,27 @@
+import %workspace%/../../../tools/common.bazelrc
+import %workspace%/../../../tools/remote-cache.bazelrc
+
+common --experimental_convenience_symlinks=ignore
+
+import %workspace%/tools/local_config/local_config.bazelrc
+
+import %workspace%/.skyflake/bazelrc
+
+# The autodetected C++ toolchain uses the system compiler, but that's excluded
+# by the PATH set by `tools/bazel`. Bazel 7 configures the toolchain for
+# `sh_binary`, e.g. `//tools:bazel_wrapper.update`, and a `cc_test`, e.g.
+# `//ld_library_path:dlopen_test`, builds with the toolchain. On Linux, `cc`
+# runs `as` and `ld` from the PATH unless `-B/usr/bin/` adds `/usr/bin/` to its
+# search.
+common:local_toolchain_linux --repo_env=AR=/usr/bin/ar
+common:local_toolchain_linux --repo_env=CC=/usr/bin/cc
+common:local_toolchain_linux --copt=-B/usr/bin/
+common:local_toolchain_linux --linkopt=-B/usr/bin/
+
+common:local_toolchain_macos --repo_env=CC=/usr/bin/cc
+common:local_toolchain_macos --repo_env=LIBTOOL=/usr/bin/libtool
+
+common:linux --config=local_toolchain_linux
+common:macos --config=local_toolchain_macos
+
+try-import %workspace%/user.bazelrc
