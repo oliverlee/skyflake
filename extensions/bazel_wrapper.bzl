@@ -11,10 +11,15 @@ e.g. a [`buildEnv`], and writes `.skyflake/bazelrc`. The rc sets the same
 `PATH` for actions, tests, and repository rules: `PATH` is the same on every
 machine of a system. `PATH` contains the store path of the package: a change
 to a tool changes `PATH` and invalidates cached action results. Optionally,
-the rc sets the shell executable to the `bash` on that `PATH`. Like the
-repositories of `nix_packages.package`, the script fetches the packages from
-their store paths and builds them from the flake only when the store paths are
-stale or can't be fetched.
+the rc sets the shell executable to the `bash` on that `PATH`.
+
+The extension stores the NAR hash of the flake and the store paths of its
+packages in `MODULE.bazel.lock`, as the `bazel_wrapper` record. Like the
+repositories of `nix_packages.package`, `tools/bazel` fetches the packages from
+the store paths in the record. `tools/bazel` builds them from the flake only
+when a fetch fails or the record is stale, e.g. after an edit to the flake and
+before Bazel updates `MODULE.bazel.lock`. `tools/bazel` runs on every Bazel
+command, but only starts `nix` after a change to the flake directory.
 
 `MODULE.bazel`:
 
@@ -61,7 +66,6 @@ extension.
 - `tools/bazel` writes `.skyflake/` with a `bazelrc` and symlinks to the
   store paths of the packages. Add `.skyflake/` to `.gitignore`, and to
   `.bazelignore` to keep `//...` from following the symlinks into `/nix/store`.
-- The store paths are recorded in `MODULE.bazel.lock`.
 - With `SKYFLAKE_SKIP_WRAPPER` set, `tools/bazel` doesn't run Bazel with the
   `PATH` from the flake package.
 - Use a different flake than the flakes of `nix_packages.flake` to avoid
@@ -119,6 +123,52 @@ bazel_wrapper.flake(
 }
 ```
 
+## Inline flakes
+
+An `inline_flake` tag declares the flake in `MODULE.bazel` instead of a
+`flake.nix`. Its `inputs` and package entries work as in
+`nix_packages.inline_flake`. The generated flake builds the nested `buildEnv`
+of the previous section with `buildEnv` of the `nixpkgs` input: `bin/` of
+`packages` is the `PATH`, and `lib/` of `libraries` is the `LD_LIBRARY_PATH`.
+
+```starlark
+bazel_wrapper.inline_flake(
+    bash_as_shell_executable = True,
+    inputs = {"nixpkgs": "github:NixOS/nixpkgs/<commit>"},
+    libraries = ["zlib"],
+    packages = [
+        "bash",
+        "coreutils",
+        "findutils",
+        "gawk",
+        "gnugrep",
+        "gnused",
+        "nix",
+    ],
+)
+```
+
+For an inline flake, the record also holds the generated flake, and
+`tools/bazel` builds from it. An inline flake has no directory to check:
+`tools/bazel` starts `nix` after any change to `MODULE.bazel.lock`.
+
+- A new project needs a bootstrap step. Without a `bazel_wrapper` record in
+  `MODULE.bazel.lock`, `tools/bazel` fails. Create the record without the
+  Nix `buildEnv`:
+
+  ```sh
+  SKYFLAKE_SKIP_WRAPPER=1 bazelisk mod deps --lockfile_mode=update
+  ```
+- Commit `MODULE.bazel.lock`. Without a committed lockfile, each clone needs
+  the bootstrap step.
+- `.skyflake/bazelrc` sets `--lockfile_mode=error`. A command fails while
+  `MODULE.bazel.lock` is out of date, e.g. after an edit to `MODULE.bazel` or a
+  Bazel upgrade. Update it with:
+
+  ```sh
+  bazelisk mod deps --lockfile_mode=update
+  ```
+
 ## Requirements
 
 - `tools/bazel` requires the following on the host `PATH`: `nix` with the
@@ -133,108 +183,55 @@ bazel_wrapper.flake(
 [`buildEnv`]: https://nixos.org/manual/nixpkgs/stable/#sec-building-environment
 """
 
-load("@bazel_skylib//lib:paths.bzl", "paths")
 load("//private:bazel_wrapper_repo.bzl", "bazel_wrapper_repo")
-load("//private:fetch_paths.bzl", "extension_metadata", "fetch_paths_of")
-load("//private:flake_dir.bzl", "flake_dir")
-load("//private:flake_tag_attrs.bzl", "COMMON_FLAKE_ATTRS")
-
-_flake = tag_class(
-    attrs = COMMON_FLAKE_ATTRS | {
-        "bash_as_shell_executable": attr.bool(
-            doc = "If true, `bin/bash` of `package` is the " +
-                  "`--shell_executable` of Bazel",
-        ),
-        "flake_file": attr.label(
-            mandatory = True,
-            doc = "`flake.nix` of the flake. Every file in its directory " +
-                  "is part of the flake.",
-        ),
-        "ld_library_path": attr.bool(
-            doc = "If true, `lib/` of `package` is the `LD_LIBRARY_PATH` " +
-                  "of the actions and the repository rules of Bazel, e.g. " +
-                  "for prebuilt binaries that load shared libraries",
-        ),
-        "package": attr.string(
-            default = "default",
-            doc = "`bin/` of this package of the flake is the `PATH` of " +
-                  "Bazel, its actions, and its repository rules, e.g. a " +
-                  "`buildEnv` of the tools used by Bazel",
-        ),
-    },
-    doc = "Declares the flake of `tools/bazel`. This can only be used " +
-          "once by a dev dependency.",
+load(
+    "//private:bazel_wrapper_tags.bzl",
+    "flake_attrs",
+    "flake_tag",
+    "inline_flake_attrs",
+    "inline_flake_tag",
 )
+load("//private:fetch_paths.bzl", "extension_metadata")
 
 # `@skyflake//:bazel_wrapper.bzl` refers to this repository. The extension
-# creates it even without a `flake` tag.
+# creates it even without a `flake` or `inline_flake` tag.
 _REPO = "skyflake_bazel_wrapper"
-
-def _repo_attrs(mctx, *, tag, facts):
-    """Returns the attributes of `bazel_wrapper_repo` for a `flake` tag.
-
-    Args:
-      mctx: The module context.
-      tag: The `flake` tag.
-      facts: Facts recorded by the previous evaluation of the extension.
-
-    Returns:
-      `(nar-hash(flake), record, {attribute: value})`
-    """
-
-    # `tools/bazel` is in the workspace of the root module. Bazel ignores the
-    # dev dependencies of other modules.
-    if not mctx.is_dev_dependency(tag):
-        fail("use the bazel_wrapper extension with dev_dependency = True")
-
-    dir = flake_dir(flake_file = tag.flake_file)
-    hash, record = fetch_paths_of(mctx, flake_file = tag.flake_file, facts = facts)
-
-    # A package may be missing for some systems. `bazel_wrapper_repo` fails on
-    # those systems only.
-    if not [
-        packages
-        for packages in record["store_paths"].values()
-        if "out" in packages.get(tag.package, {})
-    ]:
-        fail("flake {} has no package {} with an out output".format(
-            tag.flake_file,
-            tag.package,
-        ))
-
-    return hash, record, {
-        "bash_as_shell_executable": tag.bash_as_shell_executable,
-        "record": json.encode(record),
-        "flake_dir": paths.join(tag.flake_file.package, dir),
-        "ld_library_path": tag.ld_library_path,
-        "nix_config": tag.nix_config,
-        "package": tag.package,
-    }
 
 def _bazel_wrapper_impl(mctx):
     facts = getattr(mctx, "facts", None)
     recorded = {}
 
-    attrs = None
-    for module in mctx.modules:
-        for tag in module.tags.flake:
-            if attrs:
-                fail("bazel_wrapper has more than one flake tag")
-            hash, record, attrs = _repo_attrs(
-                mctx,
-                tag = tag,
-                facts = facts or {},
-            )
-            recorded[hash] = record
+    tags = [
+        (tag_attrs, tag)
+        for module in mctx.modules
+        for tag_attrs, tags in [
+            (flake_attrs, module.tags.flake),
+            (inline_flake_attrs, module.tags.inline_flake),
+        ]
+        for tag in tags
+    ]
+    if len(tags) > 1:
+        fail("bazel_wrapper has more than one flake or inline_flake tag")
 
-    bazel_wrapper_repo(name = _REPO, **(attrs or {}))
+    attrs = {}
+    for tag_attrs, tag in tags:
+        # `tools/bazel` is in the workspace of the root module. Bazel ignores
+        # the dev dependencies of other modules.
+        if not mctx.is_dev_dependency(tag):
+            fail("use the bazel_wrapper extension with dev_dependency = True")
+
+        hash, record, attrs = tag_attrs(mctx, tag = tag, facts = facts or {})
+        recorded[hash] = record
+
+    bazel_wrapper_repo(name = _REPO, **attrs)
 
     return extension_metadata(mctx, facts = facts, recorded = recorded)
 
 bazel_wrapper = module_extension(
     implementation = _bazel_wrapper_impl,
     tag_classes = {
-        "flake": _flake,
+        "flake": flake_tag,
+        "inline_flake": inline_flake_tag,
     },
     doc = (
         "Generates `tools/bazel` to run Bazel with the `PATH` and the " +

@@ -103,4 +103,13 @@ EXAMPLES = [
             "9.x",
         ],
     },
+    {
+        "dir": "example/bazel_wrapper/inline_flake",
+        "name": "bazel_wrapper_inline_flake_example",
+        "versions": [
+            "7.1.0",
+            "pinned",
+            "9.x",
+        ],
+    },
 ]

@@ -60,8 +60,7 @@ def _env_bash(rctx, record):
     system = _nix_system(rctx)
     packages = record["store_paths"].get(system, {})
     if "out" not in packages.get(rctx.attr.package, {}):
-        fail("the flake in {} has no package {} with an out output for {}".format(
-            rctx.attr.flake_dir,
+        fail("the bazel_wrapper flake has no package {} with an out output for {}".format(
             rctx.attr.package,
             system,
         ))
@@ -99,6 +98,7 @@ def _bazel_wrapper_repo_impl(rctx):
         substitutions = {
             "@@BASH_AS_SHELL_EXECUTABLE@@": "true" if rctx.attr.bash_as_shell_executable else "false",
             "@@FLAKE_DIR@@": shell.quote(rctx.attr.flake_dir),
+            "@@INLINE_FLAKE@@": "true" if rctx.attr.inline_flake else "false",
             "@@LD_LIBRARY_PATH@@": "true" if rctx.attr.ld_library_path else "false",
             "@@NIX_OPTIONS@@": _nix_options(nix_config = rctx.attr.nix_config),
             "@@PACKAGE@@": shell.quote(rctx.attr.package),
@@ -128,7 +128,12 @@ bazel_wrapper_repo = repository_rule(
             doc = "`bin/bash` of `package` is the shell executable",
         ),
         "flake_dir": attr.string(
-            doc = "Directory of the flake, relative to the workspace root",
+            doc = "Directory of the flake, relative to the workspace root. " +
+                  "Empty for an inline flake.",
+        ),
+        "inline_flake": attr.bool(
+            doc = "If true, `tools/bazel` reads the generated files of the " +
+                  "flake in `MODULE.bazel.lock`",
         ),
         "ld_library_path": attr.bool(
             doc = "`lib/` of `package` is the `LD_LIBRARY_PATH`",
@@ -142,10 +147,11 @@ bazel_wrapper_repo = repository_rule(
         ),
         "record": attr.string(
             doc = "JSON of the `bazel_wrapper` record: the NAR hash of the " +
-                  "flake and the store paths of its packages for each " +
-                  "system. Before Bazel 8.5, `tools/bazel` reads the " +
-                  "record from this attribute in `MODULE.bazel.lock`. Bazel " +
-                  "8.5 and later store the record as a fact.",
+                  "flake, the store paths of its packages for each " +
+                  "system, and the generated files of an inline flake. Before " +
+                  "Bazel 8.5, `tools/bazel` reads the record from this " +
+                  "attribute in `MODULE.bazel.lock`. Bazel 8.5 and later store " +
+                  "the record as a fact.",
         ),
     },
     doc = "Generates `tools/bazel` to run Bazel with the packages of a flake",

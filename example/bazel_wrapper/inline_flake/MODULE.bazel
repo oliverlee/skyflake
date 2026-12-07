@@ -1,0 +1,49 @@
+module(name = "bazel_wrapper_inline_flake_example")
+
+bazel_dep(name = "skyflake")
+local_path_override(
+    module_name = "skyflake",
+    path = "../../..",
+)
+
+bazel_dep(
+    name = "platforms",
+    version = "0.0.11",
+)
+bazel_dep(
+    name = "rules_cc",
+    version = "0.1.1",
+)
+bazel_dep(
+    name = "rules_shell",
+    version = "0.2.0",
+)
+
+# generates `tools/bazel`
+bazel_wrapper = use_extension(
+    "@skyflake//extensions:bazel_wrapper.bzl",
+    "bazel_wrapper",
+    dev_dependency = True,
+)
+bazel_wrapper.inline_flake(
+    bash_as_shell_executable = True,
+    inputs = {"nixpkgs": "github:nixos/nixpkgs/0dc498bfe49baeb18b0f9891e800b53bb2603193"},
+    # loaded by `//ld_library_path:dlopen_test`
+    libraries = ["brotli"],
+    nix_config = {
+        "extra-substituters": "https://oliverlee.cachix.org",
+        "extra-trusted-public-keys": "oliverlee.cachix.org-1:58fy+wCReIwjmQiTslvrmWkNrQwbhpuoqqelrwGyzf8=",
+    },
+    # `nix` for the `nix_packages` repositories, the tools of the test runner
+    # of Bazel, e.g. `test-setup.sh`, and `hello` for `//hello:hello_test`
+    packages = [
+        "bash",
+        "coreutils",
+        "findutils",
+        "gawk",
+        "gnugrep",
+        "gnused",
+        "hello",
+        "nix",
+    ],
+)

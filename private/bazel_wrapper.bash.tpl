@@ -12,6 +12,10 @@
 # links in '.skyflake/' keep the packages until this script or a file in the
 # flake directory changes.
 #
+# For an `inline_flake` tag, 'MODULE.bazel.lock' also records the generated
+# flake files, and the rc sets '--lockfile_mode=error': a command after an edit
+# that changes the lockfile fails instead of running with stale tools.
+#
 # With 'SKYFLAKE_SKIP_WRAPPER' set, the script doesn't run Bazel with the 'PATH'
 # from the flake package.
 #
@@ -30,14 +34,20 @@
 set -euo pipefail
 
 readonly package=@@PACKAGE@@
+readonly inline_flake=@@INLINE_FLAKE@@
 readonly bash_as_shell_executable=@@BASH_AS_SHELL_EXECUTABLE@@
 readonly ld_library_path=@@LD_LIBRARY_PATH@@
 nix_options=(@@NIX_OPTIONS@@)
 
 workspace_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-flake_dir="${workspace_root}"/@@FLAKE_DIR@@
 state_dir="${workspace_root}/.skyflake"
 lockfile="${workspace_root}/MODULE.bazel.lock"
+if [[ "$inline_flake" == true ]]; then
+  # written from the record in 'MODULE.bazel.lock'
+  flake_dir="$state_dir/record/flake"
+else
+  flake_dir="${workspace_root}"/@@FLAKE_DIR@@
+fi
 
 if [[ -n "${SKYFLAKE_SKIP_WRAPPER-}" ]]; then
   # `.bazelrc` imports the rc, and Bazel fails if it's missing, e.g. in a new
@@ -76,17 +86,28 @@ function print_tree
   done
 }
 
-# Prints a hash of this script and of the flake directory. It runs on every
-# Bazel command. Unlike the NAR hash, it doesn't start `nix`. Starting `nix`
-# takes about 50 ms (MacBook Air M1) and this is much faster. This hash changes
-# whenever the NAR hash changes.
+# Prints a hash of the files that determine the tools of `tools/bazel`. It runs
+# on every Bazel command and doesn't start `nix`: starting `nix` takes about
+# 50 ms (MacBook Air M1). The hash covers this script and:
+#
+#   flake: the flake directory. The hash changes whenever the NAR hash of the
+#     flake changes.
+#   inline flake: 'MODULE.bazel.lock'. An inline flake has no directory to
+#     hash: its files are in the `bazel_wrapper` record in the lockfile. The
+#     hash also changes with the rest of the lockfile, e.g. after a new
+#     dependency in 'MODULE.bazel'. `tools/bazel` then reads the record again
+#     with `nix`, even if the record is unchanged.
 function files_hash
 {
   shopt -s dotglob nullglob
   local hash
   read -r hash _ < <({
     cat "${BASH_SOURCE[0]}"
-    print_tree "$flake_dir"
+    if [[ "$inline_flake" == true ]]; then
+      [[ ! -f "$lockfile" ]] || cat "$lockfile"
+    else
+      print_tree "$flake_dir"
+    fi
   } | sha1sum)
   echo "$hash"
 }
@@ -115,21 +136,23 @@ function realise
 
 files_hash=$(files_hash)
 if [[ ! -f "$state_dir/hash" || "$(< "$state_dir/hash")" != "$files_hash" ]]; then
-  store_paths=$(
-    FLAKE_DIR="$flake_dir" \
-    LOCKFILE="$lockfile" \
-    PACKAGE="$package" \
-      nix_command eval --impure --raw --expr @@STORE_PATHS_EXPR@@ --apply '
-        storePaths: storePaths {
-          flakeDir = builtins.getEnv "FLAKE_DIR";
-          lockfile = builtins.getEnv "LOCKFILE";
-          package = builtins.getEnv "PACKAGE";
-        }'
-  )
-  IFS=';' read -r system package_store_path <<< "$store_paths"
-
   rm -rf "$state_dir"
   mkdir -p "$state_dir"
+  # Writes the files that `bazel_wrapper_store_paths.nix` returns for the
+  # `bazel_wrapper` record in 'MODULE.bazel.lock' to '.skyflake/record/'.
+  FLAKE_DIR="$flake_dir" \
+  INLINE_FLAKE="$inline_flake" \
+  LOCKFILE="$lockfile" \
+  PACKAGE="$package" \
+    nix_command eval --impure --write-to "$state_dir/record" --expr @@STORE_PATHS_EXPR@@ --apply '
+      storePaths: storePaths {
+        flakeDir = builtins.getEnv "FLAKE_DIR";
+        inlineFlake = builtins.getEnv "INLINE_FLAKE" == "true";
+        lockfile = builtins.getEnv "LOCKFILE";
+        package = builtins.getEnv "PACKAGE";
+      }'
+  system=$(< "$state_dir/record/system")
+  package_store_path=$(< "$state_dir/record/store_path")
 
   env_path=$(realise "$package" "$state_dir/env" "$package_store_path")
   rc=(
@@ -137,6 +160,7 @@ if [[ ! -f "$state_dir/hash" || "$(< "$state_dir/hash")" != "$files_hash" ]]; th
     "common --host_action_env=PATH=$env_path/bin"
     "common --repo_env=PATH=$env_path/bin"
   )
+  [[ "$inline_flake" != true ]] || rc+=("common --lockfile_mode=error")
 
   if [[ "$bash_as_shell_executable" == true ]]; then
     if [[ ! -x "$env_path/bin/bash" ]]; then

@@ -13,10 +13,15 @@ e.g. a [`buildEnv`], and writes `.skyflake/bazelrc`. The rc sets the same
 `PATH` for actions, tests, and repository rules: `PATH` is the same on every
 machine of a system. `PATH` contains the store path of the package: a change
 to a tool changes `PATH` and invalidates cached action results. Optionally,
-the rc sets the shell executable to the `bash` on that `PATH`. Like the
-repositories of `nix_packages.package`, the script fetches the packages from
-their store paths and builds them from the flake only when the store paths are
-stale or can't be fetched.
+the rc sets the shell executable to the `bash` on that `PATH`.
+
+The extension stores the NAR hash of the flake and the store paths of its
+packages in `MODULE.bazel.lock`, as the `bazel_wrapper` record. Like the
+repositories of `nix_packages.package`, `tools/bazel` fetches the packages from
+the store paths in the record. `tools/bazel` builds them from the flake only
+when a fetch fails or the record is stale, e.g. after an edit to the flake and
+before Bazel updates `MODULE.bazel.lock`. `tools/bazel` runs on every Bazel
+command, but only starts `nix` after a change to the flake directory.
 
 `MODULE.bazel`:
 
@@ -63,7 +68,6 @@ extension.
 - `tools/bazel` writes `.skyflake/` with a `bazelrc` and symlinks to the
   store paths of the packages. Add `.skyflake/` to `.gitignore`, and to
   `.bazelignore` to keep `//...` from following the symlinks into `/nix/store`.
-- The store paths are recorded in `MODULE.bazel.lock`.
 - With `SKYFLAKE_SKIP_WRAPPER` set, `tools/bazel` doesn't run Bazel with the
   `PATH` from the flake package.
 - Use a different flake than the flakes of `nix_packages.flake` to avoid
@@ -121,6 +125,52 @@ bazel_wrapper.flake(
 }
 ```
 
+## Inline flakes
+
+An `inline_flake` tag declares the flake in `MODULE.bazel` instead of a
+`flake.nix`. Its `inputs` and package entries work as in
+`nix_packages.inline_flake`. The generated flake builds the nested `buildEnv`
+of the previous section with `buildEnv` of the `nixpkgs` input: `bin/` of
+`packages` is the `PATH`, and `lib/` of `libraries` is the `LD_LIBRARY_PATH`.
+
+```starlark
+bazel_wrapper.inline_flake(
+    bash_as_shell_executable = True,
+    inputs = {"nixpkgs": "github:NixOS/nixpkgs/<commit>"},
+    libraries = ["zlib"],
+    packages = [
+        "bash",
+        "coreutils",
+        "findutils",
+        "gawk",
+        "gnugrep",
+        "gnused",
+        "nix",
+    ],
+)
+```
+
+For an inline flake, the record also holds the generated flake, and
+`tools/bazel` builds from it. An inline flake has no directory to check:
+`tools/bazel` starts `nix` after any change to `MODULE.bazel.lock`.
+
+- A new project needs a bootstrap step. Without a `bazel_wrapper` record in
+  `MODULE.bazel.lock`, `tools/bazel` fails. Create the record without the
+  Nix `buildEnv`:
+
+  ```sh
+  SKYFLAKE_SKIP_WRAPPER=1 bazelisk mod deps --lockfile_mode=update
+  ```
+- Commit `MODULE.bazel.lock`. Without a committed lockfile, each clone needs
+  the bootstrap step.
+- `.skyflake/bazelrc` sets `--lockfile_mode=error`. A command fails while
+  `MODULE.bazel.lock` is out of date, e.g. after an edit to `MODULE.bazel` or a
+  Bazel upgrade. Update it with:
+
+  ```sh
+  bazelisk mod deps --lockfile_mode=update
+  ```
+
 ## Requirements
 
 - `tools/bazel` requires the following on the host `PATH`: `nix` with the
@@ -141,6 +191,8 @@ bazel_wrapper.flake(
 <pre>
 bazel_wrapper = use_extension("@skyflake//extensions:bazel_wrapper.bzl", "bazel_wrapper")
 bazel_wrapper.flake(<a href="#bazel_wrapper.flake-bash_as_shell_executable">bash_as_shell_executable</a>, <a href="#bazel_wrapper.flake-flake_file">flake_file</a>, <a href="#bazel_wrapper.flake-ld_library_path">ld_library_path</a>, <a href="#bazel_wrapper.flake-nix_config">nix_config</a>, <a href="#bazel_wrapper.flake-package">package</a>)
+bazel_wrapper.inline_flake(<a href="#bazel_wrapper.inline_flake-bash_as_shell_executable">bash_as_shell_executable</a>, <a href="#bazel_wrapper.inline_flake-inputs">inputs</a>, <a href="#bazel_wrapper.inline_flake-libraries">libraries</a>, <a href="#bazel_wrapper.inline_flake-nix_config">nix_config</a>, <a href="#bazel_wrapper.inline_flake-packages">packages</a>,
+                           <a href="#bazel_wrapper.inline_flake-systems">systems</a>)
 </pre>
 
 Generates `tools/bazel` to run Bazel with the `PATH` and the shell executable of the packages of a flake. See `bazel_wrapper.bzl`.
@@ -158,10 +210,27 @@ Declares the flake of `tools/bazel`. This can only be used once by a dev depende
 
 | Name  | Description | Type | Mandatory | Default |
 | :------------- | :------------- | :------------- | :------------- | :------------- |
-| <a id="bazel_wrapper.flake-bash_as_shell_executable"></a>bash_as_shell_executable |  If true, `bin/bash` of `package` is the `--shell_executable` of Bazel   | Boolean | optional |  `False`  |
+| <a id="bazel_wrapper.flake-bash_as_shell_executable"></a>bash_as_shell_executable |  If true, `bin/bash` of the `PATH` is the `--shell_executable` of Bazel   | Boolean | optional |  `False`  |
 | <a id="bazel_wrapper.flake-flake_file"></a>flake_file |  `flake.nix` of the flake. Every file in its directory is part of the flake.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
 | <a id="bazel_wrapper.flake-ld_library_path"></a>ld_library_path |  If true, `lib/` of `package` is the `LD_LIBRARY_PATH` of the actions and the repository rules of Bazel, e.g. for prebuilt binaries that load shared libraries   | Boolean | optional |  `False`  |
 | <a id="bazel_wrapper.flake-nix_config"></a>nix_config |  Nix settings for fetching and building the packages, e.g. `{"extra-substituters": "<url>"}`   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> String</a> | optional |  `{}`  |
 | <a id="bazel_wrapper.flake-package"></a>package |  `bin/` of this package of the flake is the `PATH` of Bazel, its actions, and its repository rules, e.g. a `buildEnv` of the tools used by Bazel   | String | optional |  `"default"`  |
+
+<a id="bazel_wrapper.inline_flake"></a>
+
+### inline_flake
+
+Declares the flake of `tools/bazel` from flake inputs and a list of packages. This can only be used once by a dev dependency, instead of a `flake` tag.
+
+**Attributes**
+
+| Name  | Description | Type | Mandatory | Default |
+| :------------- | :------------- | :------------- | :------------- | :------------- |
+| <a id="bazel_wrapper.inline_flake-bash_as_shell_executable"></a>bash_as_shell_executable |  If true, `bin/bash` of the `PATH` is the `--shell_executable` of Bazel   | Boolean | optional |  `False`  |
+| <a id="bazel_wrapper.inline_flake-inputs"></a>inputs |  Flake reference of each input, by name. Each reference is `inputs.<name>.url` in the generated `flake.nix` and must pin a commit, e.g. `github:NixOS/nixpkgs/<commit>`.   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> String</a> | required |  |
+| <a id="bazel_wrapper.inline_flake-libraries"></a>libraries |  Package entries. `lib/` of these packages is the `LD_LIBRARY_PATH` of the actions and the repository rules of Bazel, e.g. for prebuilt binaries that load shared libraries.   | List of strings | optional |  `[]`  |
+| <a id="bazel_wrapper.inline_flake-nix_config"></a>nix_config |  Nix settings for fetching and building the packages, e.g. `{"extra-substituters": "<url>"}`   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> String</a> | optional |  `{}`  |
+| <a id="bazel_wrapper.inline_flake-packages"></a>packages |  Package entries, e.g. `bash` or `mytools#formatter`. `bin/` of these packages is the `PATH` for Bazel, its actions, and its repository rules.   | List of strings | required |  |
+| <a id="bazel_wrapper.inline_flake-systems"></a>systems |  Systems to evaluate the packages for   | List of strings | optional |  `["x86_64-linux", "aarch64-linux", "aarch64-darwin"]`  |
 
 

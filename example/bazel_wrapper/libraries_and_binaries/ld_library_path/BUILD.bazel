@@ -1,7 +1,6 @@
 load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
-# loads `libbrotlidec` from the LD_LIBRARY_PATH set by `tools/bazel`, see
-# `tools/bazel_wrapper/flake.nix`
+# loads `libbrotlidec` from the LD_LIBRARY_PATH set by `tools/bazel`
 cc_test(
     name = "dlopen_test",
     srcs = ["dlopen_test.cpp"],
