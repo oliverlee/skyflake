@@ -1,11 +1,11 @@
-"""The record of a flake in the `nix_packages` extension."""
+"""The state of a flake in the `nix_packages` extension."""
 
 visibility("//...")
 
 def make_flake(*, tag, hash, fetch_paths, generated_files = None):
-    """Returns the extension's record of a flake.
+    """Returns the extension's state for a flake.
 
-    The record isn't a tag: it holds the `flake` or `inline_flake` tag, the
+    The state isn't a tag: it holds the `flake` or `inline_flake` tag, the
     evaluation of the flake, and the packages of the flake, filled in by the
     package loop.
 
