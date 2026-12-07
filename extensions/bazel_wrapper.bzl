@@ -167,8 +167,7 @@ _flake = tag_class(
 )
 
 # `@skyflake//:bazel_wrapper.bzl` refers to this repository. The extension
-# creates it even without a `flake` tag. Without facts, `tools/bazel` reads the
-# store paths in `MODULE.bazel.lock` from the attributes of this repository.
+# creates it even without a `flake` tag.
 _REPO = "skyflake_bazel_wrapper"
 
 def _repo_attrs(mctx, *, tag, facts):
@@ -180,7 +179,7 @@ def _repo_attrs(mctx, *, tag, facts):
       facts: Facts recorded by the previous evaluation of the extension.
 
     Returns:
-      `(nar-hash(flake), fetch-paths(flake), {attribute: value})`
+      `(nar-hash(flake), record, {attribute: value})`
     """
 
     # `tools/bazel` is in the workspace of the root module. Bazel ignores the
@@ -189,13 +188,13 @@ def _repo_attrs(mctx, *, tag, facts):
         fail("use the bazel_wrapper extension with dev_dependency = True")
 
     dir = flake_dir(flake_file = tag.flake_file)
-    hash, fetch_paths = fetch_paths_of(mctx, flake_file = tag.flake_file, facts = facts)
+    hash, record = fetch_paths_of(mctx, flake_file = tag.flake_file, facts = facts)
 
     # A package may be missing for some systems. `bazel_wrapper_repo` fails on
     # those systems only.
     if not [
         packages
-        for packages in fetch_paths["store_paths"].values()
+        for packages in record["store_paths"].values()
         if "out" in packages.get(tag.package, {})
     ]:
         fail("flake {} has no package {} with an out output".format(
@@ -203,9 +202,9 @@ def _repo_attrs(mctx, *, tag, facts):
             tag.package,
         ))
 
-    return hash, fetch_paths, {
+    return hash, record, {
         "bash_as_shell_executable": tag.bash_as_shell_executable,
-        "fetch_paths": json.encode(fetch_paths),
+        "record": json.encode(record),
         "flake_dir": paths.join(tag.flake_file.package, dir),
         "ld_library_path": tag.ld_library_path,
         "nix_config": tag.nix_config,
@@ -221,12 +220,12 @@ def _bazel_wrapper_impl(mctx):
         for tag in module.tags.flake:
             if attrs:
                 fail("bazel_wrapper has more than one flake tag")
-            hash, fetch_paths, attrs = _repo_attrs(
+            hash, record, attrs = _repo_attrs(
                 mctx,
                 tag = tag,
                 facts = facts or {},
             )
-            recorded[hash] = fetch_paths
+            recorded[hash] = record
 
     bazel_wrapper_repo(name = _REPO, **(attrs or {}))
 

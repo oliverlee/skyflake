@@ -47,18 +47,18 @@ def _nix_options(*, nix_config):
         return ""
     return "\n" + "\n".join(lines) + "\n"
 
-def _env_bash(rctx, fetch_paths):
+def _env_bash(rctx, record):
     """Returns `env.bash` for `bazel_wrapper_test`.
 
     Args:
       rctx: The repository context.
-      fetch_paths: The fetch paths of the flake.
+      record: The `bazel_wrapper` record.
 
     Returns:
       The content of `env.bash`.
     """
     system = _nix_system(rctx)
-    packages = fetch_paths["store_paths"].get(system, {})
+    packages = record["store_paths"].get(system, {})
     if "out" not in packages.get(rctx.attr.package, {}):
         fail("the flake in {} has no package {} with an out output for {}".format(
             rctx.attr.flake_dir,
@@ -92,7 +92,7 @@ def _bazel_wrapper_repo_impl(rctx):
     if not rctx.attr.package:
         fail("the root module has no `flake` tag of the `bazel_wrapper` extension")
 
-    fetch_paths = json.decode(rctx.attr.fetch_paths)
+    record = json.decode(rctx.attr.record)
     rctx.template(
         "bazel",
         Label("//private:bazel_wrapper.bash.tpl"),
@@ -106,7 +106,7 @@ def _bazel_wrapper_repo_impl(rctx):
         },
         executable = True,
     )
-    rctx.file("env.bash", _env_bash(rctx, fetch_paths), executable = False)
+    rctx.file("env.bash", _env_bash(rctx, record), executable = False)
     rctx.file(
         "BUILD.bazel",
         """\
@@ -127,11 +127,6 @@ bazel_wrapper_repo = repository_rule(
         "bash_as_shell_executable": attr.bool(
             doc = "`bin/bash` of `package` is the shell executable",
         ),
-        "fetch_paths": attr.string(
-            doc = "JSON of the NAR hash of the flake directory and the store " +
-                  "paths of its packages for each system. Without facts, " +
-                  "`tools/bazel` reads this attribute in `MODULE.bazel.lock`.",
-        ),
         "flake_dir": attr.string(
             doc = "Directory of the flake, relative to the workspace root",
         ),
@@ -144,6 +139,13 @@ bazel_wrapper_repo = repository_rule(
         "package": attr.string(
             doc = "`bin/` of this package of the flake is the `PATH`. If " +
                   "empty, the repository fails to fetch.",
+        ),
+        "record": attr.string(
+            doc = "JSON of the `bazel_wrapper` record: the NAR hash of the " +
+                  "flake and the store paths of its packages for each " +
+                  "system. Before Bazel 8.5, `tools/bazel` reads the " +
+                  "record from this attribute in `MODULE.bazel.lock`. Bazel " +
+                  "8.5 and later store the record as a fact.",
         ),
     },
     doc = "Generates `tools/bazel` to run Bazel with the packages of a flake",
