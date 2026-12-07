@@ -62,4 +62,11 @@ export BIT_STARTUP_OPTIONS="\
   --output_base=$dir/output_base \
   ${BAZEL_STARTUP_OPTS:-}"
 
-exec "$runner" "$@"
+# If '$OUTPUT_CONTAINS' is set, the test fails unless that string is in stdout
+# or stderr of the runner.
+log="$dir/runner.log"
+"$runner" "$@" 2>&1 | tee "$log"
+if [[ -n "${OUTPUT_CONTAINS:-}" && "$(< "$log")" != *"$OUTPUT_CONTAINS"* ]]; then
+  printf '\nthe output of the runner does not contain:\n\n  %s\n' "$OUTPUT_CONTAINS" >&2
+  exit 1
+fi

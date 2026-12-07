@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Builds `//:data` with a nested Bazel and the module '$MODULE', and writes
-# the log to '$OUT'. If '$EXPECT' is `build`, appends `data.txt` to the log.
+# Builds `//:data` with a nested Bazel and the module '$MODULE'. If '$EXPECT' is
+# `build`, prints `data.txt`.
 
 set -euo pipefail
 
@@ -22,31 +22,30 @@ commit() {
   git -C "$1" rev-parse HEAD
 }
 
-cp "$EXECUTION_ROOT/$INPUT_FLAKE" "$inputs/input/flake.nix"
+cp "$RUNFILES_DIR/$INPUT_FLAKE" "$inputs/input/flake.nix"
 echo "$TEST $(date +%s)" > "$inputs/input/timestamp"
 input_rev="$(commit "$inputs/input")"
 
-sed "s|{INPUT}|$inputs/input|" "$EXECUTION_ROOT/$UNLOCKED_FLAKE" \
+sed "s|{INPUT}|$inputs/input|" "$RUNFILES_DIR/$UNLOCKED_FLAKE" \
   > "$inputs/unlocked/flake.nix"
 unlocked_rev="$(commit "$inputs/unlocked")"
 
 mkdir -p inline_flake_test
-cp "$EXECUTION_ROOT/$WORKSPACE_BAZELRC" inline_flake_test/.bazelrc
+cp "$RUNFILES_DIR/$WORKSPACE_BAZELRC" inline_flake_test/.bazelrc
 sed \
   -e "s|{INPUT}|$inputs/input|" \
   -e "s|{INPUT_REV}|$input_rev|" \
   -e "s|{UNLOCKED}|$inputs/unlocked|" \
   -e "s|{UNLOCKED_REV}|$unlocked_rev|" \
-  "$EXECUTION_ROOT/$MODULE" > inline_flake_test/MODULE.bazel
-cp "$EXECUTION_ROOT/$WORKSPACE_BUILD" inline_flake_test/BUILD.bazel
+  "$RUNFILES_DIR/$MODULE" > inline_flake_test/MODULE.bazel
+cp "$RUNFILES_DIR/$WORKSPACE_BUILD" inline_flake_test/BUILD.bazel
 cd inline_flake_test
 
 "$BIT_BAZEL_BINARY" build \
   --lockfile_mode=off \
   --remote_download_outputs=toplevel \
-  //:data \
-  2>&1 | tee "$OUT" || [[ "$EXPECT" != build ]]
+  //:data || [[ "$EXPECT" != build ]]
 
 if [[ "$EXPECT" == build ]]; then
-  cat bazel-bin/data.txt >> "$OUT"
+  cat bazel-bin/data.txt
 fi

@@ -14,7 +14,7 @@
   },
   "localOverrideHashes": {
     "bazel_tools": "1ae69322ac3823527337acf02016e8ee95813d8d356f47060255b8956fa642f0",
-    "skyflake": "781ff439a86515b21f90174f55bc08ef1a2506f7d1926fc611f1bd6fb67184ea"
+    "skyflake": "c16a621d2658c76b8620e09e8296e20ad44aa86399a61c7433b9d61d3c341150"
   },
   "moduleDepGraph": {
     "<root>": {
@@ -82,7 +82,7 @@
           "usingModule": "skyflake@_",
           "location": {
             "file": "@@skyflake~//:MODULE.bazel",
-            "line": 78,
+            "line": 73,
             "column": 30
           },
           "imports": {
