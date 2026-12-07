@@ -155,7 +155,7 @@ def _packages_of(module, tags):
 _LOOKUP_NIX = Label("//private:inline_flake_lookup.nix")
 
 def flake_files(mctx, *, inputs, outputs_nix, outputs_args):
-    """Returns the generated files of an inline flake.
+    """Returns the file contents of a generated inline flake.
 
     Args:
       mctx: The module context.
@@ -228,13 +228,14 @@ def _check_inputs(mctx, *, flake, inputs):
             ).format(input = name, flake = flake, url = url))
 
 def inline_flake_fetch_paths(mctx, *, flake, inputs, files, facts):
-    """Returns the fetch paths for an inline flake.
+    """Writes an inline flake and returns its fetch paths.
 
     Args:
       mctx: The module context.
       flake: Name of the inline flake, unique in the extension.
       inputs: `{input-name: flake-url}`
-      files: `flake_files(...)`
+      files: `{file-name: content}` from `flake_files`, written to the
+        flake directory.
       facts: Facts recorded by the previous evaluation of the extension.
 
     Returns:

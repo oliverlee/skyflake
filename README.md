@@ -38,7 +38,9 @@ of a flake in `MODULE.bazel`. Each input pins a commit.
 ```starlark
 nix_packages.inline_flake(
     name = "tools",
-    inputs = {"nixpkgs": "github:nixos/nixpkgs/0dc498bfe49baeb18b0f9891e800b53bb2603193"},
+    inputs = {
+        "nixpkgs": "github:nixos/nixpkgs/0dc498bfe49baeb18b0f9891e800b53bb2603193",
+    },
     packages = {
         "diffutils": ["cmp", "diff"],
         "hello": ["hello"],
@@ -82,6 +84,34 @@ echo '/.skyflake' >> .gitignore
 echo '.skyflake' >> .bazelignore
 ```
 
+Without a `flake.nix`, an `inline_flake` tag lists the tools in `MODULE.bazel`.
+Each input pins a commit, and the `nixpkgs` input provides `buildEnv`.
+
+```starlark
+bazel_wrapper.inline_flake(
+    bash_as_shell_executable = True,
+    inputs = {
+        "nixpkgs": "github:nixos/nixpkgs/0dc498bfe49baeb18b0f9891e800b53bb2603193",
+    },
+    packages = [
+        "bash",
+        "coreutils",
+        "findutils",
+        "gawk",
+        "gnugrep",
+        "gnused",
+        "nix",
+    ],
+)
+```
+
+`tools/bazel` reads the tools from `MODULE.bazel.lock`. Bootstrap a new project
+by creating the record without the Nix `buildEnv`:
+
+```sh
+SKYFLAKE_SKIP_WRAPPER=1 bazelisk mod deps --lockfile_mode=update
+```
+
 ## Reference
 
 - [`nix_packages` extension][nix_packages]
@@ -90,7 +120,8 @@ echo '.skyflake' >> .bazelignore
 
 [`example/`] has a module for each extension.
 
-[^1]: Skipping the fetch of the nixpkgs source and the flake evaluation saves
+[^1]:
+    Skipping the fetch of the nixpkgs source and the flake evaluation saves
     30-60 s for each flake input on a fresh machine such as a CI runner.
 
 [`example/`]: example

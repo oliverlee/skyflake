@@ -1,0 +1,27 @@
+load("@bazel_binaries//:defs.bzl", "bazel_binaries")
+load("//test:bazel_integration_test.bzl", "bazel_integration_test")
+
+_TESTS = {
+    "no_nixpkgs": "the inline flake of bazel_wrapper needs a nixpkgs input for buildEnv",
+    "two_tags": "bazel_wrapper has more than one flake or inline_flake tag",
+}
+
+[
+    bazel_integration_test(
+        # `_pinned` groups the test with the other tests of the pinned Bazel
+        # version in CI
+        name = "bazel_wrapper_inline_flake_{}_pinned".format(test),
+        bazel_binary = bazel_binaries.label(bazel_binaries.versions.current),
+        data = [
+            ".bazelrc",
+            "MODULE.bazel." + test,
+        ],
+        env = {
+            "MODULE": "$(rlocationpath MODULE.bazel.{})".format(test),
+            "WORKSPACE_BAZELRC": "$(rlocationpath .bazelrc)",
+        },
+        output_contains = expected,
+        runner = "bazel_wrapper_inline_flake.bash",
+    )
+    for test, expected in _TESTS.items()
+]

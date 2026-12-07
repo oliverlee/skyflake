@@ -1,0 +1,3 @@
+load("@skyflake//:bazel_wrapper.bzl", "bazel_wrapper")
+
+bazel_wrapper(name = "bazel_wrapper")
