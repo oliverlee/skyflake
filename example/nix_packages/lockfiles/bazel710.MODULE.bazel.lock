@@ -3469,7 +3469,7 @@
     },
     "@@skyflake~//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "general": {
-        "bzlTransitiveDigest": "kw7juwhuipD5ocDewMYf1EXnJVjVUFEjdJBqSz5E02A=",
+        "bzlTransitiveDigest": "Uj64eIgxKUFUicp+Y4RJKq+WRm5Z6BNjRiJNc0utN4I=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
