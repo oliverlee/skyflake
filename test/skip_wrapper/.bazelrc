@@ -1,0 +1,4 @@
+import %workspace%/../tools/common.bazelrc
+import %workspace%/../tools/remote-cache.bazelrc
+
+import %workspace%/.skyflake/bazelrc

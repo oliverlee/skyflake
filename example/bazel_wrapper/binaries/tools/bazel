@@ -12,6 +12,9 @@
 # links in '.skyflake/' keep the packages until this script or a file in the
 # flake directory changes.
 #
+# With 'SKYFLAKE_SKIP_WRAPPER' set, the script doesn't run Bazel with the 'PATH'
+# from the flake package.
+#
 # The script requites the following on the host 'PATH', before it sets the
 # hermetic 'PATH':
 # - bash 3.2 or later
@@ -38,6 +41,16 @@ workspace_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 flake_dir="${workspace_root}"/'tools/bazel_wrapper'
 state_dir="${workspace_root}/.skyflake"
 lockfile="${workspace_root}/MODULE.bazel.lock"
+
+if [[ -n "${SKYFLAKE_SKIP_WRAPPER-}" ]]; then
+  # `.bazelrc` imports the rc, and Bazel fails if it's missing, e.g. in a new
+  # project.
+  if [[ ! -f "$state_dir/bazelrc" ]]; then
+    mkdir -p "$state_dir"
+    : > "$state_dir/bazelrc"
+  fi
+  exec "${BAZEL_REAL:?run this script with bazelisk}" "$@"
+fi
 
 # Prints the entries of directory $1, recursively, with what its NAR records:
 # the path of each entry, the contents and the executable bit of a file, and the
