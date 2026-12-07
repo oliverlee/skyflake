@@ -1,4 +1,4 @@
-"""Generates and evaluates the flake of an `inline_flake` tag."""
+"""Generates and evaluates the flakes of `inline_flake` tags."""
 
 load(":fetch_paths.bzl", "eval_flake_dir")
 load(":flake.bzl", "make_flake")
@@ -14,44 +14,48 @@ DEFAULT_SYSTEMS = [
     "aarch64-darwin",
 ]
 
+# Attributes of every `inline_flake` tag
+INLINE_FLAKE_ATTRS = {
+    "inputs": attr.string_dict(
+        mandatory = True,
+        doc = "Flake reference of each input, by name. Each reference is " +
+              "`inputs.<name>.url` in the generated `flake.nix` and must " +
+              "pin a commit, e.g. `github:NixOS/nixpkgs/<commit>`.",
+    ),
+    "systems": attr.string_list(
+        default = DEFAULT_SYSTEMS,
+        doc = "Systems to evaluate the packages for",
+    ),
+}
+
 inline_flake_tag = tag_class(
-    attrs = NIX_PACKAGES_FLAKE_ATTRS | {
-        "inputs": attr.string_dict(
-            mandatory = True,
-            doc = "Flake reference of each input, by name. Each reference " +
-                  "is `inputs.<name>.url` in the generated `flake.nix` and " +
-                  "must pin a commit, e.g. `github:NixOS/nixpkgs/<commit>`.",
-        ),
+    attrs = NIX_PACKAGES_FLAKE_ATTRS | INLINE_FLAKE_ATTRS | {
         "packages": attr.string_list_dict(
             doc = "Executables in `bin/` of each package, by package entry. " +
                   "Each executable is a `native_binary` target of the " +
                   "package in the hub repository.",
         ),
-        "systems": attr.string_list(
-            default = DEFAULT_SYSTEMS,
-            doc = "Systems to evaluate the packages for",
-        ),
     },
     doc = "Declares a flake of packages from flake inputs",
 )
 
-def _package_entry(entry, *, flake, inputs):
+def package_entry(entry, *, flake, inputs):
     """Parses a package entry, `<input>#<attribute path>` or a bare name.
 
     Args:
       entry: The package entry, e.g. `nixpkgs#hello` or `hello`.
-      flake: Name of the `inline_flake` tag, for errors.
+      flake: Name of the inline flake, for errors.
       inputs: The inputs of the tag.
 
     Returns:
       `struct(entry, input, path)`. For example:
 
-          _package_entry("mytools#python3Packages.black", ...) == struct(
+          package_entry("mytools#python3Packages.black", ...) == struct(
               entry = "mytools#python3Packages.black",
               input = "mytools",
               path = ["python3Packages", "black"],
           )
-          _package_entry("hello", ...) == struct(
+          package_entry("hello", ...) == struct(
               entry = "hello",
               input = "nixpkgs",
               path = ["hello"],
@@ -93,7 +97,7 @@ def _packages_of(module, tags):
       tags: `{inline_flake.name: inline_flake}`
 
     Returns:
-      `{inline_flake.name: {package-name: _package_entry}}`. For the tags
+      `{inline_flake.name: {package-name: package_entry}}`. For the tags
 
           inline_flake(
               name = "nixpkgs",
@@ -110,15 +114,15 @@ def _packages_of(module, tags):
 
           {
               "nixpkgs": {
-                  "black": _package_entry("python3Packages.black"),
-                  "black_mytools": _package_entry("mytools#black"),
+                  "black": package_entry("python3Packages.black"),
+                  "black_mytools": package_entry("mytools#black"),
               },
           }
     """
     packages = {name: {} for name in tags}
     for name, tag in tags.items():
         for entry in sorted(tag.packages):
-            parsed = _package_entry(entry, flake = name, inputs = tag.inputs)
+            parsed = package_entry(entry, flake = name, inputs = tag.inputs)
             package = parsed.path[-1]
             if package in packages[name]:
                 fail((
@@ -141,64 +145,60 @@ def _packages_of(module, tags):
                 flake = package.flake,
                 package = package.name,
             ))
-        packages[package.flake][package.name] = _package_entry(
+        packages[package.flake][package.name] = package_entry(
             package.package or package.name,
             flake = package.flake,
             inputs = tags[package.flake].inputs,
         )
     return packages
 
-_OUTPUTS_NIX = Label("//private:inline_flake_outputs.nix")
+_LOOKUP_NIX = Label("//private:inline_flake_lookup.nix")
 
-def _flake_files(mctx, *, tag, packages):
-    """Returns the generated flake files for an `inline_flake` tag.
+def flake_files(mctx, *, inputs, outputs_nix, outputs_args):
+    """Returns the generated files of an inline flake.
 
     Args:
       mctx: The module context.
-      tag: The `inline_flake` tag.
-      packages: `{package-name: _package_entry}`
+      inputs: `{input-name: flake-url}`
+      outputs_nix: Label of `outputs.nix`, a function
+        `{ inputs, ... }: <flake outputs>`.
+      outputs_args: Attributes passed to `outputs.nix` with `inputs`, e.g.
+        `{"packages": {package-name: package_entry}, "systems": [system]}`.
 
     Returns:
       `{file-name: content}`, e.g. `{"flake.nix": "{ inputs = ...", ...}`
     """
-    inputs = []
-    for name, url in sorted(tag.inputs.items()):
-        inputs.append("{name}.url = {url};".format(name = json.encode(name), url = json.encode(url)))
+    lines = []
+    for name, url in sorted(inputs.items()):
+        lines.append("{name}.url = {url};".format(name = json.encode(name), url = json.encode(url)))
 
     return {
+        "args.json": json.encode(outputs_args),
         "flake.nix": """\
 {{
   inputs = {{
 {inputs}
   }};
 
-  outputs = inputs: import ./outputs.nix inputs (builtins.fromJSON (builtins.readFile ./packages.json));
+  outputs = inputs: import ./outputs.nix ({{ inherit inputs; }} // builtins.fromJSON (builtins.readFile ./args.json));
 }}
-""".format(inputs = "\n".join(["    {}".format(input) for input in inputs])),
-        "outputs.nix": mctx.read(_OUTPUTS_NIX),
-        "packages.json": json.encode({
-            "packages": {
-                name: {
-                    "input": packages[name].input,
-                    "path": packages[name].path,
-                }
-                for name in sorted(packages)
-            },
-            "systems": tag.systems,
-        }),
+""".format(inputs = "\n".join(["    {}".format(line) for line in lines])),
+        "lookup.nix": mctx.read(_LOOKUP_NIX),
+        "outputs.nix": mctx.read(outputs_nix),
     }
 
-def _check_inputs(mctx, tag):
-    """Fails unless each input of an `inline_flake` tag is fully pinned.
+def _check_inputs(mctx, *, flake, inputs):
+    """Fails unless each input of an inline flake is fully pinned.
 
     An input is fully pinned if its flake reference pins a commit, and its
     `flake.lock` locks every input of its own.
 
     Args:
       mctx: The module context.
-      tag: The `inline_flake` tag.
+      flake: Name of the inline flake, for errors.
+      inputs: `{input-name: flake-url}`
     """
-    for name, url in sorted(tag.inputs.items()):
+    for name, url in sorted(inputs.items()):
         result = nix(
             mctx,
             ["flake", "metadata", "--json", "--no-update-lock-file", url],
@@ -212,12 +212,12 @@ def _check_inputs(mctx, tag):
                     "instead\n{error}"
                 ).format(
                     input = name,
-                    flake = tag.name,
+                    flake = flake,
                     error = last_line(result.stderr),
                 ))
             fail("failed to fetch input {input} of inline flake {flake}:\n{stderr}".format(
                 input = name,
-                flake = tag.name,
+                flake = flake,
                 stderr = result.stderr,
             ))
 
@@ -225,15 +225,16 @@ def _check_inputs(mctx, tag):
             fail((
                 "input {input} of inline flake {flake} doesn't pin a " +
                 "commit, e.g. github:NixOS/nixpkgs/<commit>: {url}"
-            ).format(input = name, flake = tag.name, url = url))
+            ).format(input = name, flake = flake, url = url))
 
-def _fetch_paths_of(mctx, *, tag, files, facts):
-    """Returns the fetch paths for an `inline_flake` tag.
+def inline_flake_fetch_paths(mctx, *, flake, inputs, files, facts):
+    """Returns the fetch paths for an inline flake.
 
     Args:
       mctx: The module context.
-      tag: The `inline_flake` tag.
-      files: The files of the flake, from `_flake_files`.
+      flake: Name of the inline flake, unique in the extension.
+      inputs: `{input-name: flake-url}`
+      files: `flake_files(...)`
       facts: Facts recorded by the previous evaluation of the extension.
 
     Returns:
@@ -241,13 +242,13 @@ def _fetch_paths_of(mctx, *, tag, files, facts):
     """
     for name, content in files.items():
         mctx.file(
-            "inline_flake/{}/{}".format(tag.name, name),
+            "inline_flake/{}/{}".format(flake, name),
             content,
             executable = False,
         )
 
     # a `path:` flake can't use a path with a symlink in it
-    dir = mctx.path("inline_flake/{}/flake.nix".format(tag.name)).realpath.dirname
+    dir = mctx.path("inline_flake/{}/flake.nix".format(flake)).realpath.dirname
 
     hash = eval_flake_dir(mctx, "scan", dir)["hash"]
     if hash in facts:
@@ -256,8 +257,10 @@ def _fetch_paths_of(mctx, *, tag, files, facts):
     # The generated flake has no `flake.lock`. Nix locks the flake here, and
     # again when a package repository builds a package. Both locks resolve to
     # the same inputs only if each input is fully pinned.
-    _check_inputs(mctx, tag)
+    _check_inputs(mctx, flake = flake, inputs = inputs)
     return hash, eval_flake_dir(mctx, "fetchPaths", dir)
+
+_OUTPUTS_NIX = Label("//private:inline_flake_outputs.nix")
 
 def inline_flakes_of(mctx, *, tags, module, facts):
     """Converts the `inline_flake` tags of a module to flakes and packages.
@@ -280,10 +283,16 @@ def inline_flakes_of(mctx, *, tags, module, facts):
     packages = []
     for name, entries in _packages_of(module, tags).items():
         tag = tags[name]
-        files = _flake_files(mctx, tag = tag, packages = entries)
-        hash, fetch_paths = _fetch_paths_of(
+        files = flake_files(
             mctx,
-            tag = tag,
+            inputs = tag.inputs,
+            outputs_nix = _OUTPUTS_NIX,
+            outputs_args = {"packages": entries, "systems": tag.systems},
+        )
+        hash, fetch_paths = inline_flake_fetch_paths(
+            mctx,
+            flake = name,
+            inputs = tag.inputs,
             files = files,
             facts = facts,
         )
@@ -295,7 +304,7 @@ def inline_flakes_of(mctx, *, tags, module, facts):
         )
         for entry in sorted(tag.packages):
             packages.append(make_package_tag(
-                name = _package_entry(entry, flake = name, inputs = tag.inputs).path[-1],
+                name = package_entry(entry, flake = name, inputs = tag.inputs).path[-1],
                 binaries = tag.packages[entry],
                 flake = name,
             ))
