@@ -214,25 +214,58 @@ can't be fetched from a binary cache.
 [`inject_repo`]: https://bazel.build/rules/lib/globals/module#inject_repo
 """
 
-load("//private:fetch_paths.bzl", "extension_metadata", "fetch_paths_of")
-load("//private:flake.bzl", "make_flake")
-load("//private:flake_dir.bzl", "flake_dir")
-load("//private:flake_package.bzl", "flake_package")
-load("//private:flake_tag_attrs.bzl", "NIX_PACKAGES_FLAKE_ATTRS")
-load("//private:hub.bzl", "hub")
-load("//private:inline_flake.bzl", "inline_flake_tag", "inline_flakes_of", _DEFAULT_SYSTEMS = "DEFAULT_SYSTEMS")
+load("//private:extension_metadata.bzl", "extension_metadata")
+load(
+    "//private/flake:tag_attrs.bzl",
+    "FLAKE_ATTRS",
+    "INLINE_FLAKE_ATTRS",
+    _DEFAULT_SYSTEMS = "DEFAULT_SYSTEMS",
+)
+load(
+    "//private/nix_packages:flake.bzl",
+    "flake_state_from_tag",
+    "inline_flake_state_from_tag",
+    "inline_packages_of",
+)
+load("//private/nix_packages:flake_package_repo.bzl", "flake_package_repo")
+load(
+    "//private/nix_packages:hub_repo.bzl",
+    "hub_repo",
+    "hub_targets_for_package",
+)
 
 DEFAULT_SYSTEMS = _DEFAULT_SYSTEMS
 
+_NIX_PACKAGES_FLAKE_ATTRS = {
+    "name": attr.string(
+        mandatory = True,
+        doc = "Name of the hub repository. `package` tags in this module " +
+              "refer to the flake by this name.",
+    ),
+    "build_timeout": attr.int(
+        default = 30 * 60,
+        doc = "Timeout in seconds to build an output from the flake",
+    ),
+    "fetch_timeout": attr.int(
+        default = 10 * 60,
+        doc = "Timeout in seconds to fetch an output from a binary cache",
+    ),
+}
+
 _flake = tag_class(
-    attrs = NIX_PACKAGES_FLAKE_ATTRS | {
-        "flake_file": attr.label(
-            mandatory = True,
-            doc = "`flake.nix` of the flake. Every file in its directory " +
-                  "is part of the flake.",
+    attrs = FLAKE_ATTRS | _NIX_PACKAGES_FLAKE_ATTRS,
+    doc = "Declares a flake",
+)
+
+_inline_flake = tag_class(
+    attrs = INLINE_FLAKE_ATTRS | _NIX_PACKAGES_FLAKE_ATTRS | {
+        "packages": attr.string_list_dict(
+            doc = "Executables in `bin/` of each package, by package entry. " +
+                  "Each executable is a `native_binary` target of the " +
+                  "package in the hub repository.",
         ),
     },
-    doc = "Declares a flake",
+    doc = "Declares a flake of packages from flake inputs",
 )
 
 _package = tag_class(
@@ -285,205 +318,146 @@ _package = tag_class(
     ),
 )
 
-def _package_fetch_paths(fetch_paths, package):
-    """Returns the fetch paths of a flake, reduced to one package.
+def _claim_flake_repositories(repo_owners, module):
+    """Checks and claims the repository names of a module's flake tags."""
+    flake_tags = module.tags.flake + module.tags.inline_flake
+    flake_names = {}
+    for tag in flake_tags:
+        if tag.name in flake_names:
+            fail("module {module} declares flake {flake} more than once".format(
+                module = module.name,
+                flake = tag.name,
+            ))
+        flake_names[tag.name] = True
 
-    Args:
-      fetch_paths: The fetch paths of the flake.
-      package: Name of the package in the `packages` output of the flake.
-
-    Returns:
-      The fetch paths, in the same structure.
-    """
-    return {
-        "hash": fetch_paths["hash"],
-        "store_paths": {
-            system: {package: packages[package]}
-            for system, packages in fetch_paths["store_paths"].items()
-            if package in packages
-        },
-    }
-
-def _build_file_content(package):
-    if package.build_file_content:
-        return package.build_file_content
-    if not package.binaries:
-        fail("package {} sets neither binaries nor build_file_content".format(
-            package.name,
-        ))
-    if "out" not in package.outputs:
-        fail("package {} sets binaries without the out output".format(
-            package.name,
-        ))
-
-    return "\n".join(
-        ['load("@bazel_skylib//rules:native_binary.bzl", "native_binary")'] +
-        [
-            """\
-native_binary(
-    name = "{binary}",
-    src = "bin/{binary}",
-    out = "{binary}",
-    visibility = ["//visibility:public"],
-)
-            """.format(binary = b)
-            for b in package.binaries
-        ],
-    )
-
-def _targets(module, package):
-    """Returns the targets of a package that the hub repository aliases.
-
-    Args:
-      module: The module that declares the package.
-      package: The `package` tag.
-
-    Returns:
-      A list of target names in the root package of the package's repository.
-    """
-    if not package.build_file_content:
-        if package.targets:
+    # Modules share one repository namespace unless the extension usage
+    # is isolated with `use_extension(..., isolate = True)`.
+    for tag in flake_tags:
+        if tag.name in repo_owners:
             fail((
-                "module {} sets `targets` of package {} without " +
-                "`build_file_content`"
-            ).format(module.name, package.name))
-        return package.binaries
+                "modules {first} and {second} both declare flake repository " +
+                "{repository}. To use this name in multiple modules, set " +
+                "`isolate = True` in `use_extension` and enable " +
+                "`--experimental_isolated_extension_usages`."
+            ).format(
+                first = repo_owners[tag.name],
+                second = module.name,
+                repository = tag.name,
+            ))
+        repo_owners[tag.name] = module.name
 
-    if not package.targets and not package.repo_name:
-        fail((
-            "module {} sets `build_file_content` of package {} without " +
-            "`targets` or `repo_name`"
-        ).format(module.name, package.name))
-    return package.targets
-
-def _claim(repos, *, module, name):
-    """Records the name of a repository that the extension creates.
-
-    Args:
-      repos: Module that claims each repository name.
-      module: The module that declares the repository.
-      name: Name of the repository.
-    """
-
-    # The modules that use the extension share one namespace of repositories.
-    # A module can give its repositories their own namespace with
-    # `use_extension(..., isolate = True)`, which requires
-    # `--experimental_isolated_extension_usages`.
-    if repos.get(name) == module.name:
-        fail("module {} declares repository {} more than once".format(
-            module.name,
-            name,
-        ))
-    if name in repos:
-        fail("modules {} and {} both declare repository {}".format(
-            repos[name],
-            module.name,
-            name,
-        ))
-    repos[name] = module.name
+def _check_unique_packages(packages):
+    """Fails if a module declares a package name more than once per flake."""
+    names = {}
+    for package in packages:
+        if package.flake not in names:
+            names[package.flake] = {}
+        flake_names = names[package.flake]
+        if package.name in flake_names:
+            fail((
+                "inline flake `{flake}` has packages `{package_a}` and " +
+                "`{package_b}`, both named `{package_name}`"
+            ).format(
+                flake = package.flake,
+                package_a = flake_names[package.name],
+                package_b = package.package,
+                package_name = package.name,
+            ))
+        flake_names[package.name] = package.package
 
 def _nix_packages_impl(mctx):
-    facts = getattr(mctx, "facts", None)
-    recorded = {}
+    previous_facts = getattr(mctx, "facts", None)
+    facts = {}
 
-    repos = {}
+    repo_owners = {}
     for module in mctx.modules:
+        _claim_flake_repositories(repo_owners, module)
+        packages = module.tags.package + inline_packages_of(module.tags.inline_flake)
+        _check_unique_packages(packages)
+
         flakes = {}
-        for flake in module.tags.flake:
-            if flake.name in flakes:
-                fail("module {} declares flake {} more than once".format(
-                    module.name,
-                    flake.name,
-                ))
-            _claim(repos, module = module, name = flake.name)
-            flake_dir(flake_file = flake.flake_file)
-
-            hash, fetch_paths = fetch_paths_of(
+        for tag in module.tags.flake:
+            flakes[tag.name] = flake_state_from_tag(
                 mctx,
-                flake_file = flake.flake_file,
-                facts = facts or {},
-            )
-            flakes[flake.name] = make_flake(
-                tag = flake,
-                hash = hash,
-                fetch_paths = fetch_paths,
+                tag = tag,
+                facts = previous_facts or {},
             )
 
-        inline_flake_tags = {}
         for tag in module.tags.inline_flake:
-            if tag.name in flakes or tag.name in inline_flake_tags:
-                fail("module {module} declares flake {flake} more than once".format(
-                    module = module.name,
-                    flake = tag.name,
-                ))
-            _claim(repos, module = module, name = tag.name)
-            inline_flake_tags[tag.name] = tag
+            flakes[tag.name] = inline_flake_state_from_tag(
+                mctx,
+                tag = tag,
+                packages = [
+                    package
+                    for package in packages
+                    if package.flake == tag.name
+                ],
+                facts = previous_facts or {},
+            )
 
-        inline_flakes, inline_packages = inline_flakes_of(
-            mctx,
-            tags = inline_flake_tags,
-            module = module,
-            facts = facts or {},
-        )
-        flakes.update(inline_flakes)
         for flake in flakes.values():
-            recorded[flake.hash] = flake.fetch_paths
+            facts[flake.manifest["hash"]] = flake.manifest
 
-        for package in inline_packages + module.tags.package:
+        for package in packages:
             if package.flake not in flakes:
-                fail("module {} does not declare flake {}".format(
-                    module.name,
-                    package.flake,
+                fail("module {module} does not declare flake {flake}".format(
+                    module = module.name,
+                    flake = package.flake,
                 ))
             flake = flakes[package.flake]
-            if package.name in flake.repos:
-                fail("flake {} declares package {} more than once".format(
-                    package.flake,
-                    package.name,
-                ))
-
-            repo = package.repo_name or "{}__{}".format(
-                package.flake,
-                package.name,
+            repo = package.repo_name or "{flake}__{package}".format(
+                flake = package.flake,
+                package = package.name,
             )
-            _claim(repos, module = module, name = repo)
+            if repo in flakes:
+                fail((
+                    "package {package} repository {repository} conflicts " +
+                    "with a flake hub repository of the same name"
+                ).format(
+                    package = package.name,
+                    repository = repo,
+                ))
+            if repo in repo_owners:
+                if repo_owners[repo] == module.name:
+                    fail("module {module} assigns repository name {repository} more than once".format(
+                        module = module.name,
+                        repository = repo,
+                    ))
+                else:
+                    fail((
+                        "modules {first} and {second} both claim repository " +
+                        "{repository}. To use this name in multiple modules, set " +
+                        "`isolate = True` in `use_extension` and enable " +
+                        "`--experimental_isolated_extension_usages`."
+                    ).format(
+                        first = repo_owners[repo],
+                        second = module.name,
+                        repository = repo,
+                    ))
+            repo_owners[repo] = module.name
             flake.repos[package.name] = repo
-            flake.targets[package.name] = _targets(module, package)
+            flake.targets[package.name] = hub_targets_for_package(module, package)
 
-            # A `package` tag that names an `inline_flake` tag has a package
-            # entry in `package`, e.g. `mytools#black`. The generated flake
-            # names the package by its `name` instead.
-            if flake.generated_files:
-                flake_package_name = package.name
-            else:
-                flake_package_name = package.package or package.name
-            flake_package(
+            flake_package_repo(
                 name = repo,
-                build_file_content = _build_file_content(package),
-                build_timeout = flake.tag.build_timeout,
-                fetch_paths = json.encode(_package_fetch_paths(flake.fetch_paths, flake_package_name)),
-                fetch_timeout = flake.tag.fetch_timeout,
-                flake_file = None if flake.generated_files else flake.tag.flake_file,
-                inline_flake_files = flake.generated_files or {},
-                nix_config = flake.tag.nix_config,
-                outputs = package.outputs,
-                package = flake_package_name,
+                flake = flake,
+                package = package,
             )
 
         for name, flake in flakes.items():
-            hub(
+            hub_repo(
                 name = name,
                 repos = flake.repos,
                 targets = flake.targets,
             )
 
-    return extension_metadata(mctx, facts = facts, recorded = recorded)
+    return extension_metadata(mctx, facts = facts)
 
 nix_packages = module_extension(
     implementation = _nix_packages_impl,
     tag_classes = {
         "flake": _flake,
-        "inline_flake": inline_flake_tag,
+        "inline_flake": _inline_flake,
         "package": _package,
     },
     doc = (

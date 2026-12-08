@@ -1,9 +1,10 @@
 """Repository rule that generates `tools/bazel` for a flake."""
 
+load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@bazel_skylib//lib:shell.bzl", "shell")
-load(":nix.bzl", "nix_config_options")
+load("//private/flake:nix_command.bzl", "nix_config_options")
 
-visibility("//...")
+visibility(["//extensions"])
 
 # mappings to a Nix `system`
 _NIX_ARCHES = {
@@ -24,13 +25,14 @@ def _nix_system(rctx):
     )
 
 def _nix_options(*, nix_config):
-    """Returns the elements of `nix_options` in the script.
+    """Formats Nix settings as Bash array elements.
 
     Args:
       nix_config: A dict of Nix settings.
 
     Returns:
-      One line per setting, or an empty string without settings.
+      A shell-quoted option list, with one line per setting. Empty when
+      `nix_config` is empty.
 
       For example:
 
@@ -47,28 +49,33 @@ def _nix_options(*, nix_config):
         return ""
     return "\n" + "\n".join(lines) + "\n"
 
-def _env_bash(rctx, record):
-    """Returns `env.bash` for `bazel_wrapper_test`.
+def _env_bash(rctx, snapshot):
+    """Builds the expected environment values checked by `bazel_wrapper_test`.
 
     Args:
-      rctx: The repository context.
-      record: The `bazel_wrapper` record.
+      rctx: The repository context, used to select the host system and read
+        its original `PATH` and `LD_LIBRARY_PATH`.
+      snapshot: The `bazel_wrapper` snapshot, including store paths by system.
 
     Returns:
-      The content of `env.bash`.
+      Shell assignments for the package's `bin/`, optional `bin/bash` and
+      `lib/`, and the original repository-rule environment. Fails if the
+      package has no `out` output for the host system.
     """
     system = _nix_system(rctx)
-    packages = record["store_paths"].get(system, {})
+    packages = snapshot["store_paths"].get(system, {})
     if "out" not in packages.get(rctx.attr.package, {}):
-        fail("the bazel_wrapper flake has no package {} with an out output for {}".format(
-            rctx.attr.package,
-            system,
+        fail("the bazel_wrapper flake has no package {package} with an out output for {system}".format(
+            package = rctx.attr.package,
+            system = system,
         ))
 
     expected_path = packages[rctx.attr.package]["out"] + "/bin"
+
     expected_shell = ""
     if rctx.attr.bash_as_shell_executable:
         expected_shell = packages[rctx.attr.package]["out"] + "/bin/bash"
+
     expected_library_path = ""
     if rctx.attr.ld_library_path:
         expected_library_path = packages[rctx.attr.package]["out"] + "/lib"
@@ -89,24 +96,38 @@ repo_env_library_path={repo_env_library_path}
 
 def _bazel_wrapper_repo_impl(rctx):
     if not rctx.attr.package:
-        fail("the root module has no `flake` tag of the `bazel_wrapper` extension")
+        fail(
+            "the `bazel_wrapper` repository was requested, but no `flake` or " +
+            "`inline_flake` tag was declared",
+        )
 
-    record = json.decode(rctx.attr.record)
+    snapshot = json.decode(rctx.attr.snapshot)
+
+    flake_file = ""
+    if rctx.attr.flake_file:
+        flake_file = paths.join(
+            rctx.attr.flake_file.package,
+            rctx.attr.flake_file.name,
+        )
+
     rctx.template(
         "bazel",
-        Label("//private:bazel_wrapper.bash.tpl"),
+        Label("//private/bazel_wrapper:bazel_wrapper.bash.tpl"),
         substitutions = {
-            "@@BASH_AS_SHELL_EXECUTABLE@@": "true" if rctx.attr.bash_as_shell_executable else "false",
-            "@@FLAKE_DIR@@": shell.quote(rctx.attr.flake_dir),
-            "@@INLINE_FLAKE@@": "true" if rctx.attr.inline_flake else "false",
-            "@@LD_LIBRARY_PATH@@": "true" if rctx.attr.ld_library_path else "false",
+            "@@BASH_AS_SHELL_EXECUTABLE@@": str(rctx.attr.bash_as_shell_executable).lower(),
+            "@@FLAKE_FILE@@": shell.quote(flake_file),
+            "@@LD_LIBRARY_PATH@@": str(rctx.attr.ld_library_path).lower(),
             "@@NIX_OPTIONS@@": _nix_options(nix_config = rctx.attr.nix_config),
             "@@PACKAGE@@": shell.quote(rctx.attr.package),
-            "@@STORE_PATHS_EXPR@@": shell.quote("\n" + rctx.read(Label("//private:bazel_wrapper_store_paths.nix"))),
+            "@@STORE_PATHS_EXPR@@": shell.quote(
+                "\n" + rctx.read(
+                    Label("//private/bazel_wrapper:bazel_wrapper_store_paths.nix"),
+                ),
+            ),
         },
         executable = True,
     )
-    rctx.file("env.bash", _env_bash(rctx, record), executable = False)
+    rctx.file("env.bash", _env_bash(rctx, snapshot), executable = False)
     rctx.file(
         "BUILD.bazel",
         """\
@@ -127,13 +148,9 @@ bazel_wrapper_repo = repository_rule(
         "bash_as_shell_executable": attr.bool(
             doc = "`bin/bash` of `package` is the shell executable",
         ),
-        "flake_dir": attr.string(
-            doc = "Directory of the flake, relative to the workspace root. " +
-                  "Empty for an inline flake.",
-        ),
-        "inline_flake": attr.bool(
-            doc = "If true, `tools/bazel` reads the generated files of the " +
-                  "flake in `MODULE.bazel.lock`",
+        "flake_file": attr.label(
+            doc = "The `flake.nix` label. Omit for an inline flake, whose " +
+                  "generated file is read from the lockfile.",
         ),
         "ld_library_path": attr.bool(
             doc = "`lib/` of `package` is the `LD_LIBRARY_PATH`",
@@ -145,13 +162,13 @@ bazel_wrapper_repo = repository_rule(
             doc = "`bin/` of this package of the flake is the `PATH`. If " +
                   "empty, the repository fails to fetch.",
         ),
-        "record": attr.string(
-            doc = "JSON of the `bazel_wrapper` record: the NAR hash of the " +
+        "snapshot": attr.string(
+            doc = "JSON of the `bazel_wrapper` snapshot: the NAR hash of the " +
                   "flake, the store paths of its packages for each " +
                   "system, and the generated files of an inline flake. Before " +
-                  "Bazel 8.5, `tools/bazel` reads the record from this " +
+                  "Bazel 8.5, `tools/bazel` reads the snapshot from this " +
                   "attribute in `MODULE.bazel.lock`. Bazel 8.5 and later store " +
-                  "the record as a fact.",
+                  "the snapshot as a fact.",
         ),
     },
     doc = "Generates `tools/bazel` to run Bazel with the packages of a flake",

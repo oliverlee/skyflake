@@ -1,13 +1,17 @@
 """Helpers that run `nix`."""
 
-visibility("//...")
+visibility([
+    "//private/bazel_wrapper",
+    "//private/flake",
+    "//private/nix_packages",
+])
 
 # Timeouts for `nix` commands that fetch the inputs of a flake, e.g. nixpkgs.
 EVAL_TIMEOUT_SECONDS = 10 * 60
 METADATA_TIMEOUT_SECONDS = 10 * 60
 
 def nix(ctx, args, *, timeout = 600):
-    """Runs `nix` with flakes enabled.
+    """Runs `nix`.
 
     Args:
       ctx: A module or repository context.

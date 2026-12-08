@@ -29,12 +29,13 @@
 # - readlink
 # - rm
 # - sha1sum
-# e.g. from coreutils or macOS 14.
+# These are provided by e.g. Nix coreutils or are available by default in
+# macOS 14.
 
 set -euo pipefail
 
 readonly package=@@PACKAGE@@
-readonly inline_flake=@@INLINE_FLAKE@@
+readonly flake_file=@@FLAKE_FILE@@
 readonly bash_as_shell_executable=@@BASH_AS_SHELL_EXECUTABLE@@
 readonly ld_library_path=@@LD_LIBRARY_PATH@@
 nix_options=(@@NIX_OPTIONS@@)
@@ -42,16 +43,15 @@ nix_options=(@@NIX_OPTIONS@@)
 workspace_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 state_dir="${workspace_root}/.skyflake"
 lockfile="${workspace_root}/MODULE.bazel.lock"
-if [[ "$inline_flake" == true ]]; then
-  # written from the record in 'MODULE.bazel.lock'
-  flake_dir="$state_dir/record/flake"
+if [[ -z "$flake_file" ]]; then
+  flake_path="$state_dir/resolved/flake"
 else
-  flake_dir="${workspace_root}"/@@FLAKE_DIR@@
+  flake_path="${workspace_root}/$(dirname "$flake_file")"
 fi
 
 if [[ -n "${SKYFLAKE_SKIP_WRAPPER-}" ]]; then
-  # `.bazelrc` imports the rc, and Bazel fails if it's missing, e.g. in a new
-  # project.
+  # `.bazelrc` should import the rc and Bazel will fail if it's missing, e.g. in
+  # a new project
   if [[ ! -f "$state_dir/bazelrc" ]]; then
     mkdir -p "$state_dir"
     : > "$state_dir/bazelrc"
@@ -59,17 +59,15 @@ if [[ -n "${SKYFLAKE_SKIP_WRAPPER-}" ]]; then
   exec "${BAZEL_REAL:?run this script with bazelisk}" "$@"
 fi
 
-# Prints the entries of directory $1, recursively, with what its NAR records:
-# the path of each entry, the contents and the executable bit of a file, and the
-# target of a symlink. Bash sorts the expansion of `*`.
+# Writes a NAR-style representation of directory $1: sorted entry paths, file
+# contents and executable status, symlink targets, and empty directories.
 function print_tree
 {
   local path
   for path in "$1"/*; do
     if [[ -L "$path" ]]; then
-      # Nix copies a symlink into the store without following it. Following a
-      # symlink out of the flake fails the evaluation of the flake, so the
-      # extension fails before generating this script.
+      # Nix preserves symlinks in the store. Flake evaluation fails if a
+      # symlink points outside the flake.
       printf 'symlink\0%s\0%s\0' "$path" "$(readlink "$path")"
     elif [[ -d "$path" ]]; then
       # The NAR records empty directories too.
@@ -86,27 +84,23 @@ function print_tree
   done
 }
 
-# Prints a hash of the files that determine the tools of `tools/bazel`. It runs
-# on every Bazel command and doesn't start `nix`: starting `nix` takes about
-# 50 ms (MacBook Air M1). The hash covers this script and:
+# Computes a cache key for the wrapper setup without starting Nix. This runs on
+# every invocation of `tools/bazel`. The key covers this script and either:
 #
-#   flake: the flake directory. The hash changes whenever the NAR hash of the
-#     flake changes.
-#   inline flake: 'MODULE.bazel.lock'. An inline flake has no directory to
-#     hash: its files are in the `bazel_wrapper` record in the lockfile. The
-#     hash also changes with the rest of the lockfile, e.g. after a new
-#     dependency in 'MODULE.bazel'. `tools/bazel` then reads the record again
-#     with `nix`, even if the record is unchanged.
+#   flake: the flake directory, represented by its NAR-relevant entries.
+#   inline flake: 'MODULE.bazel.lock', which contains the flake files in the
+#     `bazel_wrapper` snapshot. Hashing the whole lockfile also invalidates the
+#     cache when other lockfile data changes, so Nix rereads the snapshot.
 function files_hash
 {
   shopt -s dotglob nullglob
   local hash
   read -r hash _ < <({
     cat "${BASH_SOURCE[0]}"
-    if [[ "$inline_flake" == true ]]; then
+    if [[ -z "$flake_file" ]]; then
       [[ ! -f "$lockfile" ]] || cat "$lockfile"
     else
-      print_tree "$flake_dir"
+      print_tree "$flake_path"
     fi
   } | sha1sum)
   echo "$hash"
@@ -117,8 +111,8 @@ function nix_command
   nix --extra-experimental-features 'nix-command flakes' "$@"
 }
 
-# Links the `out` output of package $1 at out link $2, from its store path
-# $3 or built from the flake, and prints the store path.
+# Links a package's `out` output, using its recorded store path when available
+# and building it from the flake otherwise. Prints the resulting store path.
 function realise
 {
   local name="$1" out_path="$2" store_path="$3"
@@ -130,7 +124,7 @@ function realise
   else
     echo "building $name from the flake: unable to fetch $store_path" >&2
   fi
-  nix_command build --out-link "$out_path" "${nix_options[@]+"${nix_options[@]}"}" "path:${flake_dir}#$name^out"
+  nix_command build --out-link "$out_path" "${nix_options[@]+"${nix_options[@]}"}" "path:${flake_path}#$name^out"
   readlink "$out_path"
 }
 
@@ -138,21 +132,19 @@ files_hash=$(files_hash)
 if [[ ! -f "$state_dir/hash" || "$(< "$state_dir/hash")" != "$files_hash" ]]; then
   rm -rf "$state_dir"
   mkdir -p "$state_dir"
-  # Writes the files that `bazel_wrapper_store_paths.nix` returns for the
-  # `bazel_wrapper` record in 'MODULE.bazel.lock' to '.skyflake/record/'.
-  FLAKE_DIR="$flake_dir" \
-  INLINE_FLAKE="$inline_flake" \
+  # Resolve this machine's package store path and any generated inline-flake
+  # files from 'MODULE.bazel.lock', writing the results to '.skyflake/resolved/'.
+  FLAKE_PATH="${flake_file:+$flake_path}" \
   LOCKFILE="$lockfile" \
   PACKAGE="$package" \
-    nix_command eval --impure --write-to "$state_dir/record" --expr @@STORE_PATHS_EXPR@@ --apply '
+    nix_command eval --impure --write-to "$state_dir/resolved" --expr @@STORE_PATHS_EXPR@@ --apply '
       storePaths: storePaths {
-        flakeDir = builtins.getEnv "FLAKE_DIR";
-        inlineFlake = builtins.getEnv "INLINE_FLAKE" == "true";
+        flakePath = builtins.getEnv "FLAKE_PATH";
         lockfile = builtins.getEnv "LOCKFILE";
         package = builtins.getEnv "PACKAGE";
       }'
-  system=$(< "$state_dir/record/system")
-  package_store_path=$(< "$state_dir/record/store_path")
+  system=$(< "$state_dir/resolved/system")
+  package_store_path=$(< "$state_dir/resolved/store_path")
 
   env_path=$(realise "$package" "$state_dir/env" "$package_store_path")
   rc=(
@@ -160,7 +152,7 @@ if [[ ! -f "$state_dir/hash" || "$(< "$state_dir/hash")" != "$files_hash" ]]; th
     "common --host_action_env=PATH=$env_path/bin"
     "common --repo_env=PATH=$env_path/bin"
   )
-  [[ "$inline_flake" != true ]] || rc+=("common --lockfile_mode=error")
+  [[ -n "$flake_file" ]] || rc+=("common --lockfile_mode=error")
 
   if [[ "$bash_as_shell_executable" == true ]]; then
     if [[ ! -x "$env_path/bin/bash" ]]; then

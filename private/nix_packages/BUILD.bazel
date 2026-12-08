@@ -1,0 +1,18 @@
+load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+
+# `flake.bzl` reads `inline_flake_outputs.nix` through `mctx.read`.
+# Export the source file as a label for the extension and this implementation.
+exports_files(
+    glob(["*.nix"]),
+    visibility = [
+        "//extensions:__pkg__",
+        "//private/nix_packages:__pkg__",
+    ],
+)
+
+bzl_library(
+    name = "nix_packages",
+    srcs = glob(["*.bzl"]),
+    visibility = ["//extensions:__pkg__"],
+    deps = ["//private/flake"],
+)
