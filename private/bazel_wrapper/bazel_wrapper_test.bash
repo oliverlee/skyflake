@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Fails if tools/bazel is stale, or if Bazel doesn't use the options in
-# '.skyflake/bazelrc'. The checks use bash builtins: the 'PATH' may not
+# '.skyflake/bazelrc'. The checks use bash builtins as the 'PATH' may not
 # include `diff`.
 
 set -euo pipefail
@@ -9,7 +9,8 @@ set -euo pipefail
 status=0
 rc_failed=
 
-# Fails the test if $2 isn't $3. $1 describes $2.
+# Checks that the actual value $2 matches the expected value $3. On failure,
+# reports the check described by $1.
 function check
 {
   if [[ "$2" != "$3" ]]; then

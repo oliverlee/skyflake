@@ -1,10 +1,9 @@
 # skyflake
 
-A Bazel module that evaluates a Nix flake [ahead of time], allowing later
-builds to fetch packages from a binary cache without evaluating the flake.[^1]
-The store paths are saved in `MODULE.bazel.lock`: commit it to skip the
-evaluation on other machines. A package is built from the flake only when its
-store path is stale or can't be fetched.
+A Bazel module that provides Nix flake packages. [Ahead of time] store
+paths[^1] allow Bazel to fetch Nix packages without Nix flake evaluation.[^2]
+A package is built from the flake only when its saved store path is stale or
+can't be fetched.
 
 ```starlark
 bazel_dep(name = "skyflake", version = "...")
@@ -12,7 +11,9 @@ bazel_dep(name = "skyflake", version = "...")
 
 ## `nix_packages`
 
-Provides the packages of a flake as repositories.
+Provides flake packages as Bazel repositories. A `flake` tag declares a flake,
+and a `package` tag selects a package from it. Each binary of the package is a
+target `@<flake>//<package>:<binary>`.
 
 ```starlark
 nix_packages = use_extension("@skyflake//extensions:nix_packages.bzl", "nix_packages")
@@ -32,8 +33,9 @@ use_repo(nix_packages, "nixpkgs")
 bazelisk run @nixpkgs//hello
 ```
 
-Without a `flake.nix`, an `inline_flake` tag declares the inputs and packages
-of a flake in `MODULE.bazel`. Each input pins a commit.
+An `inline_flake` tag declares a flake in `MODULE.bazel` instead of a
+`flake.nix`. `packages` maps each package to its binaries. The generated flake
+has no `flake.lock`, so each input must pin a commit.
 
 ```starlark
 nix_packages.inline_flake(
@@ -55,8 +57,10 @@ bazelisk run @tools//diffutils:diff -- --version
 
 ## `bazel_wrapper`
 
-Generates a [`tools/bazel`] script to run Bazel, its actions, and its
-repository rules with a hermetic `PATH` from a flake package.
+Generates a [`tools/bazel`] script that runs Bazel with a hermetic `PATH`
+built from flake packages. Actions and repository rules get the same `PATH`,
+so every machine uses the same tools. A change to a tool changes the `PATH`
+and invalidates cached action results.
 
 `MODULE.bazel`:
 
@@ -77,6 +81,9 @@ load("@skyflake//:bazel_wrapper.bzl", "bazel_wrapper")
 bazel_wrapper(name = "bazel_wrapper")
 ```
 
+Generate `tools/bazel`, import the rc file it writes, and keep its output
+directory out of Git and Bazel:
+
 ```sh
 bazelisk run //tools:bazel_wrapper.update
 echo 'import %workspace%/.skyflake/bazelrc' >> .bazelrc
@@ -84,8 +91,8 @@ echo '/.skyflake' >> .gitignore
 echo '.skyflake' >> .bazelignore
 ```
 
-Without a `flake.nix`, an `inline_flake` tag lists the tools in `MODULE.bazel`.
-Each input pins a commit, and the `nixpkgs` input provides `buildEnv`.
+An `inline_flake` tag lists the tools in `MODULE.bazel` instead of a
+`flake.nix`.
 
 ```starlark
 bazel_wrapper.inline_flake(
@@ -105,8 +112,9 @@ bazel_wrapper.inline_flake(
 )
 ```
 
-`tools/bazel` reads the tools from `MODULE.bazel.lock`. Bootstrap a new project
-by creating the record without the Nix `buildEnv`:
+`tools/bazel` reads the tools from `MODULE.bazel.lock`. In a new project, the
+lockfile doesn't list the tools yet and `tools/bazel` fails. Update the
+lockfile once without the wrapper, using the host `PATH`:
 
 ```sh
 SKYFLAKE_SKIP_WRAPPER=1 bazelisk mod deps --lockfile_mode=update
@@ -121,6 +129,10 @@ SKYFLAKE_SKIP_WRAPPER=1 bazelisk mod deps --lockfile_mode=update
 [`example/`] has a module for each extension.
 
 [^1]:
+    The store paths are saved in `MODULE.bazel.lock`. Commit
+    `MODULE.bazel.lock` to share store paths with other machines.
+
+[^2]:
     Skipping the fetch of the nixpkgs source and the flake evaluation saves
     30-60 s for each flake input on a fresh machine such as a CI runner.
 

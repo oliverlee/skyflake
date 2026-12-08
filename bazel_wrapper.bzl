@@ -20,7 +20,7 @@ Bazel fails if `.skyflake/bazelrc` doesn't exist.
 
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
-load("//private:action_env.bzl", "action_env", "exec_files")
+load("//private/bazel_wrapper:action_env.bzl", "action_env", "exec_files")
 
 _GENERATED = Label("@skyflake_bazel_wrapper//:bazel")
 _ENV_BASH = Label("@skyflake_bazel_wrapper//:env.bash")
@@ -49,7 +49,7 @@ def bazel_wrapper(*, name = "bazel_wrapper", **kwargs):
 
     sh_binary(
         name = name + ".update",
-        srcs = [Label("//private:update_file.bash")],
+        srcs = [Label("//private/bazel_wrapper:update_file.bash")],
         args = [
             "$(rootpath {})".format(_GENERATED),
             "tools/bazel",
@@ -74,7 +74,7 @@ def bazel_wrapper(*, name = "bazel_wrapper", **kwargs):
 
     sh_test(
         name = name + ".test",
-        srcs = [Label("//private:bazel_wrapper_test.bash")],
+        srcs = [Label("//private/bazel_wrapper:bazel_wrapper_test.bash")],
         data = [
             "bazel",
             name + ".exec_action_env",

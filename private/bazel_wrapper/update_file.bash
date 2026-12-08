@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Copies $1 to $2 in the workspace of `bazelisk run`. With a third argument,
-# `executable`, $2 is executable.
+# Copies $1 to $2 in the workspace of `bazelisk run`. Sets the executable bit of
+# $2 if $3 is `executable`.
 
 set -euo pipefail
 

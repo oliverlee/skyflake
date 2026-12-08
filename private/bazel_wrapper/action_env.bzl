@@ -1,18 +1,16 @@
 """Rules that record the shell, `PATH`, and `LD_LIBRARY_PATH` of an action."""
 
-visibility("//...")
+visibility(["//"])
 
 # These are later used by `bazel_wrapper_test` to check that `PATH`, and
 # optionally `--shell_executable` and `LD_LIBRARY_PATH`, are set correctly.
-_COMMAND = """\
-printf 'action_shell=%q\\naction_path=%q\\naction_library_path=%q\\n' "$BASH" "$PATH" "${LD_LIBRARY_PATH-}" > "$1"
-"""
-
 def _action_env_impl(ctx):
     out = ctx.actions.declare_file(ctx.label.name + ".bash")
     ctx.actions.run_shell(
         outputs = [out],
-        command = _COMMAND,
+        command = """\
+printf 'action_shell=%q\\naction_path=%q\\naction_library_path=%q\\n' "$BASH" "$PATH" "${LD_LIBRARY_PATH-}" > "$1"
+        """,
         arguments = [out.path],
         use_default_shell_env = True,
         mnemonic = "ActionEnv",
