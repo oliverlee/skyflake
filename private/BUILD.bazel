@@ -1,16 +1,7 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 
-exports_files(
-    [
-        "bazel_wrapper_test.bash",
-        "update_file.bash",
-    ],
-    visibility = ["//visibility:public"],
-)
-
 bzl_library(
-    name = "private",
-    srcs = glob(["*.bzl"]),
-    visibility = ["//:__subpackages__"],
-    deps = ["@bazel_skylib//lib:shell"],
+    name = "extension_metadata",
+    srcs = ["extension_metadata.bzl"],
+    visibility = ["//extensions:__pkg__"],
 )

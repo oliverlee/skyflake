@@ -106,7 +106,7 @@ bazel_wrapper.inline_flake(
 ```
 
 `tools/bazel` reads the tools from `MODULE.bazel.lock`. Bootstrap a new project
-by creating the record without the Nix `buildEnv`:
+by creating the snapshot without the Nix `buildEnv`:
 
 ```sh
 SKYFLAKE_SKIP_WRAPPER=1 bazelisk mod deps --lockfile_mode=update

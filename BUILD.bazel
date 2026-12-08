@@ -15,7 +15,7 @@ bzl_library(
     srcs = ["bazel_wrapper.bzl"],
     visibility = ["//visibility:public"],
     deps = [
-        "//private",
+        "//private/bazel_wrapper",
         "@rules_shell//shell:rules_bzl",
     ],
 )
