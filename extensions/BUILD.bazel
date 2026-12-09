@@ -13,7 +13,9 @@ bzl_library(
     srcs = ["bazel_wrapper.bzl"],
     visibility = ["//visibility:public"],
     deps = [
-        "//private",
+        "//private:extension_metadata",
+        "//private/bazel_wrapper",
+        "//private/flake",
         "@bazel_skylib//lib:paths",
     ],
 )
@@ -22,5 +24,9 @@ bzl_library(
     name = "nix_packages",
     srcs = ["nix_packages.bzl"],
     visibility = ["//visibility:public"],
-    deps = ["//private"],
+    deps = [
+        "//private:extension_metadata",
+        "//private/flake",
+        "//private/nix_packages",
+    ],
 )

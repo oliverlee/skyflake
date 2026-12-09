@@ -15,11 +15,11 @@ machine of a system. `PATH` contains the store path of the package: a change
 to a tool changes `PATH` and invalidates cached action results. Optionally,
 the rc sets the shell executable to the `bash` on that `PATH`.
 
-The extension stores the NAR hash of the flake and the store paths of its
-packages in `MODULE.bazel.lock`, as the `bazel_wrapper` record. Like the
+The extension stores a snapshot of the flake's NAR hash and package store
+paths in `MODULE.bazel.lock`. Like the
 repositories of `nix_packages.package`, `tools/bazel` fetches the packages from
-the store paths in the record. `tools/bazel` builds them from the flake only
-when a fetch fails or the record is stale, e.g. after an edit to the flake and
+the store paths in the snapshot. `tools/bazel` builds them from the flake only
+when a fetch fails or the snapshot is stale, e.g. after an edit to the flake and
 before Bazel updates `MODULE.bazel.lock`. `tools/bazel` runs on every Bazel
 command, but only starts `nix` after a change to the flake directory.
 
@@ -150,12 +150,12 @@ bazel_wrapper.inline_flake(
 )
 ```
 
-For an inline flake, the record also holds the generated flake, and
+For an inline flake, the snapshot also holds the generated flake, and
 `tools/bazel` builds from it. An inline flake has no directory to check:
 `tools/bazel` starts `nix` after any change to `MODULE.bazel.lock`.
 
-- A new project needs a bootstrap step. Without a `bazel_wrapper` record in
-  `MODULE.bazel.lock`, `tools/bazel` fails. Create the record without the
+- A new project needs a bootstrap step. Without a `bazel_wrapper` snapshot in
+  `MODULE.bazel.lock`, `tools/bazel` fails. Create the snapshot without the
   Nix `buildEnv`:
 
   ```sh

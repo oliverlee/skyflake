@@ -632,6 +632,7 @@
   "facts": {
     "//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "sha256-uOs2o5eexeFYvj4HvYzSRxRdUg869SbCxGtFbiz1q0c=": {
+        "generated_files": {},
         "hash": "sha256-uOs2o5eexeFYvj4HvYzSRxRdUg869SbCxGtFbiz1q0c=",
         "store_paths": {
           "aarch64-darwin": {
