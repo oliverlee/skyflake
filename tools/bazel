@@ -35,7 +35,7 @@
 set -euo pipefail
 
 readonly package='default'
-readonly flake_file='tools/nix/bazel-wrapper/flake.nix'
+readonly flake_file=''
 readonly bash_as_shell_executable=true
 readonly ld_library_path=false
 nix_options=(

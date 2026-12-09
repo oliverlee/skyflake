@@ -631,36 +631,47 @@
   },
   "facts": {
     "//extensions:bazel_wrapper.bzl%bazel_wrapper": {
-      "sha256-uOs2o5eexeFYvj4HvYzSRxRdUg869SbCxGtFbiz1q0c=": {
-        "generated_files": {},
-        "hash": "sha256-uOs2o5eexeFYvj4HvYzSRxRdUg869SbCxGtFbiz1q0c=",
+      "sha256-KzZwx2O4IAlIxdxfkRTF5bGljp8BI1maUsivNpJTHTM=": {
+        "generated_files": {
+          "args.json": "{\"libraries\":[],\"packages\":[{\"entry\":\"bash\",\"input\":\"nixpkgs\",\"path\":[\"bash\"]},{\"entry\":\"coreutils\",\"input\":\"nixpkgs\",\"path\":[\"coreutils\"]},{\"entry\":\"findutils\",\"input\":\"nixpkgs\",\"path\":[\"findutils\"]},{\"entry\":\"gawk\",\"input\":\"nixpkgs\",\"path\":[\"gawk\"]},{\"entry\":\"gitMinimal\",\"input\":\"nixpkgs\",\"path\":[\"gitMinimal\"]},{\"entry\":\"gnugrep\",\"input\":\"nixpkgs\",\"path\":[\"gnugrep\"]},{\"entry\":\"gnused\",\"input\":\"nixpkgs\",\"path\":[\"gnused\"]},{\"entry\":\"gnutar\",\"input\":\"nixpkgs\",\"path\":[\"gnutar\"]},{\"entry\":\"nix\",\"input\":\"nixpkgs\",\"path\":[\"nix\"]}],\"systems\":[\"x86_64-linux\",\"aarch64-linux\",\"aarch64-darwin\"]}",
+          "flake.nix": "{\n  inputs = {\n    \"nixpkgs\".url = \"github:nixos/nixpkgs/0dc498bfe49baeb18b0f9891e800b53bb2603193\";\n  };\n\n  outputs = inputs: import ./outputs.nix ({ inherit inputs; } // builtins.fromJSON (builtins.readFile ./args.json));\n}\n",
+          "lookup.nix": "# Looks up a package in an input flake using the same search order as\n# `nix build <input>#<path>`: first `packages.<system>.<path>`, then\n# `legacyPackages.<system>.<path>`.\n#\n# Arguments:\n#   inputs: Map of input names to flakes.\n#   system: The target system e.g. \"aarch64-darwin\".\n#   entry: Package entry specifying the input and attribute path e.g.\n#     `nixpkgs#python3Packages.black` is represented as:\n#       { input = \"nixpkgs\"; path = [ \"python3Packages\" \"black\" ]; ... }\n#\n# Returns the value at the first matching attribute path. Throws if neither\n# output set contains the package.\ninputs: system:\n{ input, path, ... }:\nlet\n  # The value at the attribute path `path` of `set`, or null.\n  find = set: builtins.foldl' (value: name: value.${name} or null) set path;\n\n  flake = inputs.${input};\n  package = find (flake.packages.${system} or null);\n  legacyPackage = find (flake.legacyPackages.${system} or null);\nin\nif package != null then\n  package\nelse if legacyPackage != null then\n  legacyPackage\nelse\n  throw \"input ${input} has no package ${builtins.concatStringsSep \".\" path} for ${system}\"\n",
+          "outputs.nix": "# The outputs of the flake generated for a `bazel_wrapper.inline_flake` tag.\n#\n#   inputs: `{input-name: flake}`, with `nixpkgs` for `buildEnv`\n#   packages: `[package_entry]`\n#   libraries: `[package_entry]`\n#   systems: `[system]`\n#\n# Returns `{packages = {system: {default = derivation;};};}`. `bin/` of the\n# derivation links `bin/` of each package, and `lib/` links `lib/` of each\n# library.\n{\n  inputs,\n  packages,\n  libraries,\n  systems,\n}:\nlet\n  lookup = import ./lookup.nix inputs;\n\n  env =\n    system:\n    let\n      buildEnv = lookup system {\n        input = \"nixpkgs\";\n        path = [ \"buildEnv\" ];\n      };\n      find = map (lookup system);\n    in\n    buildEnv {\n      name = \"bazel-env\";\n      paths = [\n        # Linking only `/bin` of the packages keeps their libraries, e.g. the\n        # libraries of `nix`, off the `LD_LIBRARY_PATH`.\n        (buildEnv {\n          name = \"bazel-tools\";\n          paths = find packages;\n          pathsToLink = [ \"/bin\" ];\n        })\n      ]\n      ++ map inputs.nixpkgs.lib.getLib (find libraries);\n      pathsToLink = [\n        \"/bin\"\n        \"/lib\"\n      ];\n    };\nin\n{\n  packages = builtins.listToAttrs (\n    map (system: {\n      name = system;\n      value.default = env system;\n    }) systems\n  );\n}\n"
+        },
+        "hash": "sha256-KzZwx2O4IAlIxdxfkRTF5bGljp8BI1maUsivNpJTHTM=",
         "store_paths": {
           "aarch64-darwin": {
             "default": {
-              "out": "/nix/store/cqqw3msgxa19fv66l8l15zarxhqrsqyg-bazel-env"
+              "out": "/nix/store/pf39a95w9l8a0pvzrm08hq1y691jjn6a-bazel-env"
             }
           },
           "aarch64-linux": {
             "default": {
-              "out": "/nix/store/q4h40z05yi6q8g2ns0ga6lv4s3zlpbf0-bazel-env"
+              "out": "/nix/store/9pgn6hjlzn4y1rnww9dx3110pyvqs3cp-bazel-env"
             }
           },
           "x86_64-linux": {
             "default": {
-              "out": "/nix/store/pifcjs7dxar7ramm8scn56lwwam07q0f-bazel-env"
+              "out": "/nix/store/1kr95l871wq1883d0y2pfllq1fll7kax-bazel-env"
             }
           }
         }
       }
     },
     "//extensions:nix_packages.bzl%nix_packages": {
-      "sha256-USxYh7uGSVNsiN5/TPuDq9otHL7dZoyzLJtUhdJIv8Y=": {
-        "hash": "sha256-USxYh7uGSVNsiN5/TPuDq9otHL7dZoyzLJtUhdJIv8Y=",
+      "sha256-Zdv7/XNKuz6QgZM0YV9OwiMUmp7HUqrsjSVSTnbDR7c=": {
+        "hash": "sha256-Zdv7/XNKuz6QgZM0YV9OwiMUmp7HUqrsjSVSTnbDR7c=",
         "store_paths": {
           "aarch64-darwin": {
             "cachix": {
               "bin": "/nix/store/781c78d7d9izirpy1hmvdji244dpkjy2-cachix-1.11.1-bin",
               "out": "/nix/store/6q2b2yg0g3xl946ydlx5k0l2y852hrd0-cachix-1.11.1"
+            },
+            "nixd": {
+              "out": "/nix/store/562m7np6pzm7a0353q7pnly2kryqmw1v-nixd-2.9.1"
+            },
+            "nixfmt": {
+              "out": "/nix/store/w9y04hc8a189f1hnidwnwi97frv1j3nx-nixfmt-1.5.0"
             },
             "nixfmt-tree": {
               "out": "/nix/store/yslq1mybph72vsm20az4kzbgakh87gqf-nixfmt-tree-2.6.0"
@@ -671,6 +682,12 @@
               "bin": "/nix/store/pa66g2dwkcr397zdqifqix28l8cwqzw3-cachix-1.11.1-bin",
               "out": "/nix/store/3aib4sm152h50zsvxrm81win8ql2d519-cachix-1.11.1"
             },
+            "nixd": {
+              "out": "/nix/store/0qksdw69w1xiaaydy4bzh7fn3vk6nrlg-nixd-2.9.1"
+            },
+            "nixfmt": {
+              "out": "/nix/store/bl2x9d14vz80j6la8xgw2pli8k850glb-nixfmt-1.5.0"
+            },
             "nixfmt-tree": {
               "out": "/nix/store/7qliw7gi0m23hgn62sgi7dqd6yagiiwq-nixfmt-tree-2.6.0"
             }
@@ -679,6 +696,12 @@
             "cachix": {
               "bin": "/nix/store/prq37azzifs7vrrgnpyx1psdjhh5h15r-cachix-1.11.1-bin",
               "out": "/nix/store/szzj1rshh57ivfc5xa4nvxn7wxxrjmwv-cachix-1.11.1"
+            },
+            "nixd": {
+              "out": "/nix/store/rifr0as0h4b8qwvd5g6680vb2p0phzck-nixd-2.9.1"
+            },
+            "nixfmt": {
+              "out": "/nix/store/y7dzw78kc9rcr53j9zzsjw3imljn4ax4-nixfmt-1.5.0"
             },
             "nixfmt-tree": {
               "out": "/nix/store/0ys1nqvikwbw82pzcsrcyic3y7hzm14i-nixfmt-tree-2.6.0"
