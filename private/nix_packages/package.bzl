@@ -20,7 +20,7 @@ def synthetic_package_tag(*, name, package, binaries, flake):
       flake: Name of the flake.
 
     Returns:
-          package(name = name, package = package, binaries = binaries, flake = flake)
+      package(name = name, package = package, binaries = binaries, flake = flake)
     """
     return struct(
         name = name,
@@ -53,17 +53,25 @@ def package_fetch_paths(manifest, package):
         },
     }
 
-def package_build_file_content(package):
-    """Returns custom BUILD file content, or generates native_binary targets from the package's binaries."""
-    if package.build_file_content:
-        return package.build_file_content
-    if not package.binaries:
+def package_build_file_content(tag):
+    """Returns BUILD file content for a package tag
+
+    Args:
+      tag: package tag or tag-like structure.
+
+    Returns:
+      Custom BUILD file content if specified, otherwise a BUILD file content
+      with a `native_binary` targets for every value in `tag.binary`.
+    """
+    if tag.build_file_content:
+        return tag.build_file_content
+    if not tag.binaries:
         fail("package {} sets neither binaries nor build_file_content".format(
-            package.name,
+            tag.name,
         ))
-    if "out" not in package.outputs:
+    if "out" not in tag.outputs:
         fail("package {} sets binaries without the out output".format(
-            package.name,
+            tag.name,
         ))
 
     return "\n".join(
@@ -77,6 +85,6 @@ native_binary(
     visibility = ["//visibility:public"],
 )
             """.format(binary = binary)
-            for binary in package.binaries
+            for binary in tag.binaries
         ],
     )

@@ -9,7 +9,25 @@ visibility([
 ])
 
 def package_entry(entry, *, flake, inputs):
-    """Parses a package entry, `<input>#<attribute path>` or a bare name."""
+    """Parses a package entry, `<input>#<attribute path>` or a bare name.
+
+    Args:
+      entry: Package entry as `<input>#<attribute path>` or `<attribute path>`.
+      `<attribute path>` is interpreted with `nixpkgs` as `<input>`.
+      flake: inline flake name
+      inputs: Dict of inline flake inputs from name to url,
+        e.g. { "nixpkgs": "github:nixos/nixpkgs/<commit>" }
+
+    Returns:
+      struct with `entry`, `input`, and `path` e.g.
+      ```
+      struct(
+        entry = "nixpkgs#python3Packages.black",
+        input = "nixpkgs",
+        path = ["python3Packages", "black"],
+      )
+      ```
+    """
     input, sep, attribute = entry.partition("#")
     if not sep:
         if "nixpkgs" not in inputs:
