@@ -22,7 +22,12 @@
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
-          inherit (pkgs) cachix nixfmt-tree;
+          inherit (pkgs)
+            cachix
+            nixd
+            nixfmt
+            nixfmt-tree
+            ;
         }
       );
     };

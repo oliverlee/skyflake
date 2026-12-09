@@ -69,18 +69,61 @@ single_version_override(
     version = "1.9.6",
 )
 
-# `bazel_wrapper.bzl` refers to the generated `tools/bazel` of the root module.
-bazel_wrapper = use_extension("//extensions:bazel_wrapper.bzl", "bazel_wrapper")
+NIXPKGS_COMMIT = "0dc498bfe49baeb18b0f9891e800b53bb2603193"
+
+# The local `bazel_wrapper.bzl` macro refers to the generated repository, so
+# import it into the root module. Consumers load the macro from `@skyflake` and
+# don't need their own `use_repo`.
+bazel_wrapper = use_extension(
+    "//extensions:bazel_wrapper.bzl",
+    "bazel_wrapper",
+)
 use_repo(bazel_wrapper, "skyflake_bazel_wrapper")
+
+bazel_wrapper_dev = use_extension(
+    "//extensions:bazel_wrapper.bzl",
+    "bazel_wrapper",
+    dev_dependency = True,
+)
+bazel_wrapper_dev.inline_flake(
+    bash_as_shell_executable = True,
+    inputs = {
+        "nixpkgs": "github:nixos/nixpkgs/{commit}".format(commit = NIXPKGS_COMMIT),
+    },
+    nix_config = {
+        "extra-substituters": "https://oliverlee.cachix.org",
+        "extra-trusted-public-keys": "oliverlee.cachix.org-1:58fy+wCReIwjmQiTslvrmWkNrQwbhpuoqqelrwGyzf8=",
+    },
+    packages = [
+        "bash",
+        "coreutils",
+        "findutils",
+        "gawk",
+        "gitMinimal",
+        "gnugrep",
+        "gnused",
+        "gnutar",
+        "nix",
+        # On macOS, the Nix garbage collector runs `lsof` to find runtime roots.
+        # TODO: "lsof if stdenv.hostPlatform.isDarwin"
+    ],
+)
 
 nix_packages = use_extension(
     "//extensions:nix_packages.bzl",
     "nix_packages",
     dev_dependency = True,
 )
-nix_packages.flake(
+nix_packages.inline_flake(
     name = "nixpkgs",
-    flake_file = "//tools:nix/flake.nix",
+    inputs = {
+        "nixpkgs": "github:nixos/nixpkgs/{commit}".format(commit = NIXPKGS_COMMIT),
+    },
+    packages = {
+        "nixd": ["nixd"],
+        "nixfmt": ["nixfmt"],
+        "nixfmt-tree": ["treefmt"],
+    },
 )
 nix_packages.package(
     name = "cachix",
@@ -98,26 +141,7 @@ native_binary(
     outputs = ["bin"],
     repo_name = "cachix",
 )
-nix_packages.package(
-    name = "nixfmt-tree",
-    binaries = ["treefmt"],
-    flake = "nixpkgs",
-)
 use_repo(nix_packages, "cachix", "nixpkgs")
-
-bazel_wrapper_dev = use_extension(
-    "//extensions:bazel_wrapper.bzl",
-    "bazel_wrapper",
-    dev_dependency = True,
-)
-bazel_wrapper_dev.flake(
-    bash_as_shell_executable = True,
-    flake_file = "//tools:nix/bazel-wrapper/flake.nix",
-    nix_config = {
-        "extra-substituters": "https://oliverlee.cachix.org",
-        "extra-trusted-public-keys": "oliverlee.cachix.org-1:58fy+wCReIwjmQiTslvrmWkNrQwbhpuoqqelrwGyzf8=",
-    },
-)
 
 bazel_binaries = use_extension(
     "@rules_bazel_integration_test//:extensions.bzl",
