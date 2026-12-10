@@ -7,6 +7,7 @@ import %workspace%/tools/remote-cache.bazelrc
 import %workspace%/.skyflake/bazelrc
 
 common --@rules_python//python/config_settings:bootstrap_impl=script
+common --incompatible_default_to_explicit_init_py
 
 # The autodetected C++ toolchain, e.g. for `rules_multirun` and the `protoc`
 # built for Stardoc, uses the compiler of the system. That compiler isn't on
