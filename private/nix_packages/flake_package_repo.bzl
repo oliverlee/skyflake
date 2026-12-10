@@ -15,6 +15,9 @@ _VERBOSE = "SKYFLAKE_VERBOSE"
 # output from the flake, e.g. to require in CI that every output is fetched.
 _REQUIRE_CACHE_FETCH = "SKYFLAKE_REQUIRE_CACHE_FETCH"
 
+# The repository reads both variables from `rctx.os.environ`, which Bazel
+# doesn't record as inputs of the repository, unlike `rctx.getenv`.
+
 # `nix build --out-link <prefix>` links `out` at `<prefix>` and every other
 # output at `<prefix>-<output>`.
 _OUT_LINK_PREFIX = "skyflake/out-link"
@@ -142,7 +145,7 @@ def _flake_package_impl(rctx):
             rctx.file(_FLAKE_PATH + "/" + name, content, executable = False)
         flake_path = rctx.path(_FLAKE_PATH + "/flake.nix").realpath.dirname
 
-    verbose = bool(rctx.getenv(_VERBOSE))
+    verbose = bool(rctx.os.environ.get(_VERBOSE))
     recorded = _store_paths(rctx, flake_path)
     for output in rctx.attr.outputs:
         installable = "{}^{}".format(rctx.attr.package, output)
@@ -170,7 +173,7 @@ def _flake_package_impl(rctx):
             ))
 
         if reason:
-            if rctx.getenv(_REQUIRE_CACHE_FETCH):
+            if rctx.os.environ.get(_REQUIRE_CACHE_FETCH):
                 fail("unable to find the store path of {} in a binary cache: {}".format(
                     installable,
                     reason,
