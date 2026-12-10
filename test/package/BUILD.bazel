@@ -41,7 +41,7 @@ load(":package_tests.bzl", "PACKAGE_TESTS")
             output_contains = {
                 "build": "built {package}^{output} from the flake",
                 "fail": "unable to find the store path of {package}^{output}",
-                "fetch": "from 'https://oliverlee.cachix.org'",
+                "fetch": "from 'file://",
             }[test["expect"]].format(
                 output = test["output"],
                 package = test["package"],

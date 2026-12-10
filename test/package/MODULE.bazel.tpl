@@ -9,8 +9,8 @@ nix_packages.flake(
     name = "test",
     flake_file = "//:flake/flake.nix",
     nix_config = {
-        "extra-substituters": "https://oliverlee.cachix.org",
-        "extra-trusted-public-keys": "oliverlee.cachix.org-1:58fy+wCReIwjmQiTslvrmWkNrQwbhpuoqqelrwGyzf8=",
+        "extra-substituters": "{BINARY_CACHE}",
+        "extra-trusted-public-keys": "{PUBLIC_KEY}",
     },
 )
 nix_packages.package(

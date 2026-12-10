@@ -43,27 +43,14 @@ jobs:
           - macos-latest
         bazel: ${{ fromJSON(needs.integration-test-targets.outputs.versions) }}
     runs-on: ${{ matrix.system }}
-    env:
-      TESTS: ${{ join(fromJSON(needs.integration-test-targets.outputs.groups)[matrix.bazel], ' ') }}
     steps:
     - uses: actions/checkout@v4
     - uses: ./.github/actions/ci-env-setup
       with:
         buildbuddy-api-key: ${{ secrets.BUILDBUDDY_API_KEY }}
-    - name: push packages of fetch_cached tests to oliverlee.cachix.org
-      if: contains(env.TESTS, ':fetch_cached_')
-      env:
-        CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+    - env:
+        TESTS: ${{ join(fromJSON(needs.integration-test-targets.outputs.groups)[matrix.bazel], ' ') }}
       run: |
-        for test in $TESTS; do
-          if [[ "$test" == *:fetch_cached_* ]]; then
-            # runs Bazel once at a time: two `tools/bazel` at once race on
-            # `.skyflake/`, and two bazelisks on downloading Bazel
-            path="$(bazelisk run "//test/package/flake:${test#*:}_cached_package")"
-            echo "$path" | bazelisk run @cachix -- push oliverlee
-          fi
-        done
-    - run: |
         bazelisk test --test_output=errors $TESTS
 
   format:

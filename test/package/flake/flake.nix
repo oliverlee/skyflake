@@ -32,9 +32,8 @@
         map (system: {
           name = system;
           value = {
-            # `package.bash` writes the name of the test to `name`, and
-            # `check.yml` pushes this package for each `fetch_cached` test to
-            # oliverlee.cachix.org.
+            # `package.bash` writes the test name to `name` so that each test
+            # has its own unique store path.
             cached = package "skyflake-cached" (builtins.readFile ./name) system;
             # `package.bash` writes the time to `timestamp`, so no cache has
             # this package.
