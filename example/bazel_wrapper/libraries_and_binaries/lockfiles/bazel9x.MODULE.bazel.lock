@@ -469,6 +469,7 @@
   "facts": {
     "@@skyflake+//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "sha256-MKSDNzNdIZ8/vPliF8OUekco7emZhvKASuTTB2cQ3Yk=": {
+        "generated_files": {},
         "hash": "sha256-MKSDNzNdIZ8/vPliF8OUekco7emZhvKASuTTB2cQ3Yk=",
         "store_paths": {
           "aarch64-darwin": {

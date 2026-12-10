@@ -3374,10 +3374,10 @@
     },
     "@@skyflake~//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "general": {
-        "bzlTransitiveDigest": "BVljt5xXKN6casHHGJBuGElYLoZCmEyPFNzw3/AeBqc=",
+        "bzlTransitiveDigest": "SyRyX20MaZCcrPQ031HXaJ3kMVliG/TKfYtD9t/Iz1o=",
         "recordedFileInputs": {
           "@@//tools/bazel_wrapper/flake.lock": "9f1e6b57b5d023c108c9ffca8befcb3c7397f170e3830c188ff6a0666cef1e40",
-          "@@skyflake~//private/fetch_paths.nix": "1a7d772fb4f763648faa49c96ac2565db658ec9c770a3fcc0debde970a36edf6",
+          "@@skyflake~//private/flake/flake_manifest.nix": "3fa7d1d828d37c06429b5a7e378bc720b2395498c77cfe3f4a93431b1bf3bdef",
           "@@//tools/bazel_wrapper/flake.nix": "a7ef01733c0152bd393de36c151b04e23bad65e3999f96e80ec886a8089617f4"
         },
         "recordedDirentsInputs": {
@@ -3386,16 +3386,16 @@
         "envVariables": {},
         "generatedRepoSpecs": {
           "skyflake_bazel_wrapper": {
-            "bzlFile": "@@skyflake~//private:bazel_wrapper_repo.bzl",
+            "bzlFile": "@@skyflake~//private/bazel_wrapper:bazel_wrapper_repo.bzl",
             "ruleClassName": "bazel_wrapper_repo",
             "attributes": {
+              "bash_as_shell_executable": true,
               "nix_config": {
                 "extra-substituters": "https://oliverlee.cachix.org",
                 "extra-trusted-public-keys": "oliverlee.cachix.org-1:58fy+wCReIwjmQiTslvrmWkNrQwbhpuoqqelrwGyzf8="
               },
-              "bash_as_shell_executable": true,
-              "record": "{\"hash\":\"sha256-MKSDNzNdIZ8/vPliF8OUekco7emZhvKASuTTB2cQ3Yk=\",\"store_paths\":{\"aarch64-darwin\":{\"default\":{\"out\":\"/nix/store/kmw5i8886m1g338q58xx2y2f713m9pha-bazel-env\"}},\"aarch64-linux\":{\"default\":{\"out\":\"/nix/store/79mikkmhwyyg12jvx26w0ds2hwhzma4w-bazel-env\"}},\"x86_64-linux\":{\"default\":{\"out\":\"/nix/store/d0hyahyvz2n8qnkqxdw7bxwyv6d4f7nq-bazel-env\"}}}}",
-              "flake_dir": "tools/bazel_wrapper",
+              "snapshot": "{\"generated_files\":{},\"hash\":\"sha256-MKSDNzNdIZ8/vPliF8OUekco7emZhvKASuTTB2cQ3Yk=\",\"store_paths\":{\"aarch64-darwin\":{\"default\":{\"out\":\"/nix/store/kmw5i8886m1g338q58xx2y2f713m9pha-bazel-env\"}},\"aarch64-linux\":{\"default\":{\"out\":\"/nix/store/79mikkmhwyyg12jvx26w0ds2hwhzma4w-bazel-env\"}},\"x86_64-linux\":{\"default\":{\"out\":\"/nix/store/d0hyahyvz2n8qnkqxdw7bxwyv6d4f7nq-bazel-env\"}}}}",
+              "flake_file": "@@//tools:bazel_wrapper/flake.nix",
               "ld_library_path": true,
               "package": "default"
             }
