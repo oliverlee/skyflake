@@ -1,0 +1,57 @@
+//
+// For a full list of overridable settings, and general information on folder-specific settings,
+// see the documentation: https://zed.dev/docs/configuring-zed#settings-files
+{
+  "format_on_save": "off",
+  "file_scan_exclusions": [".cache/"],
+  "languages": {
+    "Nix": {
+      "language_servers": ["nixd", "!nil"],
+      "formatter": {
+        "external": {
+          // initialize with
+          // bazel fetch @nixpkgs//nixfmt
+          "command": "./bazel-out/../../../external/+nix_packages+nixpkgs__nixfmt/bin/nixfmt",
+          "arguments": ["--quiet", "--"]
+        }
+      }
+    },
+    "Starlark": {
+      "enable_language_server": true,
+      "language_servers": ["starpls"],
+      "formatter": {
+        "external": {
+          "command": "./bazel-out/../../../external/buildifier_prebuilt++buildifier_prebuilt_deps_extension+buildifier_darwin_arm64/file/buildifier",
+          "arguments": ["--path", "{buffer_path}"]
+        }
+      }
+    }
+  },
+  "lsp": {
+    "nixd": {
+      "binary": {
+        // initialize with
+        // bazel fetch @nixpkgs//nixd
+        "path": "./bazel-out/../../../external/+nix_packages+nixpkgs__nixd/bin/nixd",
+      },
+      "settings": {
+        "nixpkgs": {
+          "expr": "import (builtins.getFlake \"./tools/nix\").inputs.nixpkgs {}"
+        },
+        "diagnostic": {
+          "suppress": ["sema-unused-def-lambda-noarg-formal"]
+        }
+      }
+    },
+    "starpls": {
+      "binary": {
+        "arguments": [
+          "server",
+          "--experimental_enable_label_completions",
+          "--experimental_use_code_flow_analysis",
+          "--experimental_infer_ctx_attributes"
+        ]
+      }
+    }
+  }
+}
