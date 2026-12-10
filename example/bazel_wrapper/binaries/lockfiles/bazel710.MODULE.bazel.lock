@@ -3437,10 +3437,10 @@
     },
     "@@skyflake~//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "general": {
-        "bzlTransitiveDigest": "TesUDhqzeDB8ov3OWrN63pM4RJvW+aUAcYZwrRnwbDg=",
+        "bzlTransitiveDigest": "cJdrKsk7MBSftMqjxoERYfvy2BHi0Uc0YEvMZyosPDw=",
         "recordedFileInputs": {
           "@@//tools/bazel_wrapper/flake.lock": "9f1e6b57b5d023c108c9ffca8befcb3c7397f170e3830c188ff6a0666cef1e40",
-          "@@skyflake~//private/flake/flake_manifest.nix": "3fa7d1d828d37c06429b5a7e378bc720b2395498c77cfe3f4a93431b1bf3bdef",
+          "@@skyflake~//private/flake/flake_manifest.nix": "2214419974e3fe7196dabd49fd24abd7f64837bfcdf0de8b0528e0dc0c8440e9",
           "@@//tools/bazel_wrapper/flake.nix": "7102308d518dc3395468e12d366325a731ace3a84920938782484a7f94e76c3e"
         },
         "recordedDirentsInputs": {

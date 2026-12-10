@@ -88,8 +88,8 @@ in
       system = builtins.currentSystem;
     in
     if manifest.hash != narHash path then
-      throw "ignoring stale store paths in ${manifestFile}"
+      throw "ignoring stale store paths in '${manifestFile}'"
     else
       manifest.store_paths.${system}.${package}
-        or (throw "${manifestFile} has no store path of ${package} for ${system}");
+        or (throw "'${manifestFile}' has no store path of '${package}' for '${system}'");
 }

@@ -86,13 +86,16 @@ def _fetch(rctx, *, store_path, out_link, verbose):
     if fetched.return_code != 0:
         # The stderr may be empty, e.g. after a timeout. An empty reason would
         # skip the build.
-        return last_line(fetched.stderr) or "`nix build` exited with code {} (fetch timeout {} s)".format(
-            fetched.return_code,
-            rctx.attr.fetch_timeout,
+        return last_line(fetched.stderr) or "'nix build' exited with code {code} (fetch timeout {timeout} s)".format(
+            code = fetched.return_code,
+            timeout = rctx.attr.fetch_timeout,
         )
     if verbose:
         # buildifier: disable=print
-        print("fetched {}:\n{}".format(store_path, fetched.stderr))
+        print("fetched '{store_path}':\n{stderr}".format(
+            store_path = store_path,
+            stderr = fetched.stderr,
+        ))
     return None
 
 def _build(rctx, *, flake_path, installable, reason, verbose):
@@ -116,22 +119,22 @@ def _build(rctx, *, flake_path, installable, reason, verbose):
         timeout = rctx.attr.build_timeout,
     )
     if built.return_code != 0:
-        fail("failed to build {} (build timeout {} s):\n{}".format(
-            installable,
-            rctx.attr.build_timeout,
-            built.stderr,
+        fail("failed to build '{installable}' (build timeout {timeout} s):\n{stderr}".format(
+            installable = installable,
+            timeout = rctx.attr.build_timeout,
+            stderr = built.stderr,
         ))
     if verbose:
         # buildifier: disable=print
-        print("built {} from the flake: {}\n{}".format(
-            installable,
-            reason,
-            built.stderr,
+        print("built '{installable}' from the flake: {reason}\n{stderr}".format(
+            installable = installable,
+            reason = reason,
+            stderr = built.stderr,
         ))
 
 def _flake_package_impl(rctx):
     if bool(rctx.attr.flake_file) == bool(rctx.attr.inline_flake_files):
-        fail("set either flake_file or inline_flake_files")
+        fail("set either 'flake_file' or 'inline_flake_files'")
 
     if rctx.attr.flake_file:
         # A `path:` flake can't use a path with a symlink in it, e.g. a module
@@ -166,17 +169,17 @@ def _flake_package_impl(rctx):
                 verbose = verbose,
             )
         else:
-            fail("package {} has no output {}, only {}".format(
-                rctx.attr.package,
-                output,
-                ", ".join(sorted(recorded.store_paths)),
+            fail("package '{package}' has no output '{output}', only {outputs}".format(
+                package = rctx.attr.package,
+                output = output,
+                outputs = ", ".join(["'{}'".format(name) for name in sorted(recorded.store_paths)]),
             ))
 
         if reason:
             if rctx.os.environ.get(_REQUIRE_CACHE_FETCH):
-                fail("unable to find the store path of {} in a binary cache: {}".format(
-                    installable,
-                    reason,
+                fail("unable to find the store path of '{installable}' in a binary cache: {reason}".format(
+                    installable = installable,
+                    reason = reason,
                 ))
             _build(
                 rctx,

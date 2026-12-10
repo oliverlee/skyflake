@@ -39,29 +39,29 @@ def package_entry(entry, *, flake, inputs):
     if not sep:
         if "nixpkgs" not in inputs:
             fail((
-                "inline flake {flake} has package entry {package} without an " +
-                "input prefix and no `nixpkgs` input. Add a `nixpkgs` input, " +
-                "or write the entry as `<input>#<attribute>`, where " +
-                "`<input>` is declared in `inputs`."
+                "inline flake '{flake}' has package entry '{package}' without an " +
+                "input prefix and no 'nixpkgs' input. Add a 'nixpkgs' input, " +
+                "or write the entry as '<input>#<attribute>', where " +
+                "'<input>' is declared in 'inputs'."
             ).format(flake = flake, package = entry))
         input, attribute = "nixpkgs", entry
     elif input not in inputs:
         fail((
-            "inline flake {flake} has package entry {package} with " +
-            "undeclared input `{input}`. Add it to `inputs` or use a " +
+            "inline flake '{flake}' has package entry '{package}' with " +
+            "undeclared input '{input}'. Add it to 'inputs' or use a " +
             "declared input. Declared inputs: {inputs}."
         ).format(
             flake = flake,
             package = entry,
             input = input,
-            inputs = ", ".join(sorted(inputs)) or "none",
+            inputs = ", ".join(["'{}'".format(name) for name in sorted(inputs)]) or "none",
         ))
 
     path = attribute.split(".")
     for name in path:
         if not name or " " in name:
             fail((
-                "inline flake {flake} has package {package} with an invalid " +
+                "inline flake '{flake}' has package '{package}' with an invalid " +
                 "attribute path"
             ).format(flake = flake, package = entry))
     return struct(
@@ -121,7 +121,7 @@ def _check_inputs(mctx, *, flake, inputs):
         if result.return_code != 0:
             if "--no-update-lock-file" in result.stderr:
                 fail((
-                    "input `{input}` of inline flake `{flake}` has no " +
+                    "input '{input}' of inline flake '{flake}' has no " +
                     "flake.lock that locks all of its inputs: use a flake " +
                     "tag instead\n{error}"
                 ).format(
@@ -129,7 +129,7 @@ def _check_inputs(mctx, *, flake, inputs):
                     flake = flake,
                     error = last_line(result.stderr),
                 ))
-            fail("failed to fetch input {input} of inline flake {flake}:\n{stderr}".format(
+            fail("failed to fetch input '{input}' of inline flake '{flake}':\n{stderr}".format(
                 input = name,
                 flake = flake,
                 stderr = result.stderr,
@@ -137,8 +137,8 @@ def _check_inputs(mctx, *, flake, inputs):
 
         if "rev" not in json.decode(result.stdout)["original"]:
             fail((
-                "input `{input}` of inline flake `{flake}` doesn't pin a " +
-                "commit, e.g. github:NixOS/nixpkgs/<commit>: {url}"
+                "input '{input}' of inline flake '{flake}' doesn't pin a " +
+                "commit, e.g. 'github:NixOS/nixpkgs/<commit>': '{url}'"
             ).format(input = name, flake = flake, url = url))
 
 def inline_flake_manifest(mctx, *, flake, inputs, files, facts):

@@ -23,7 +23,7 @@ def nix(ctx, args, *, timeout = 600):
     """
     nix_bin = ctx.which("nix")
     if not nix_bin:
-        fail("`nix` not found on the PATH. See https://nixos.org/download/")
+        fail("'nix' not found on the PATH. See https://nixos.org/download/")
 
     return ctx.execute(
         [nix_bin, "--extra-experimental-features", "nix-command flakes"] + args,

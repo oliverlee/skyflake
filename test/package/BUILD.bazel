@@ -39,8 +39,8 @@ load(":package_tests.bzl", "PACKAGE_TESTS")
                 "WORKSPACE_BAZELRC": "$(rlocationpath .bazelrc)",
             },
             output_contains = {
-                "build": "built {package}^{output} from the flake",
-                "fail": "unable to find the store path of {package}^{output}",
+                "build": "built '{package}^{output}' from the flake",
+                "fail": "unable to find the store path of '{package}^{output}'",
                 "fetch": "from 'file://",
             }[test["expect"]].format(
                 output = test["output"],

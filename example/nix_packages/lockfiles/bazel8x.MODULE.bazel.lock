@@ -2730,8 +2730,8 @@
           }
         }
       },
-      "sha256-UEUhrGiX6SHoxo8ThEEPWEnoXXXAT9pKz14oNxiOuV0=": {
-        "hash": "sha256-UEUhrGiX6SHoxo8ThEEPWEnoXXXAT9pKz14oNxiOuV0=",
+      "sha256-SjyRzJHwdAahgiaj3HISO9yxgc7PWJGyQcebzOvcfBA=": {
+        "hash": "sha256-SjyRzJHwdAahgiaj3HISO9yxgc7PWJGyQcebzOvcfBA=",
         "store_paths": {
           "aarch64-darwin": {
             "diffutils": {

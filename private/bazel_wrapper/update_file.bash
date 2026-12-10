@@ -9,4 +9,4 @@ cat "$1" > "$BUILD_WORKSPACE_DIRECTORY/$2"
 if [[ "${3-}" == executable ]]; then
   chmod +x "$BUILD_WORKSPACE_DIRECTORY/$2"
 fi
-echo "updated $2"
+echo "updated '$2'"

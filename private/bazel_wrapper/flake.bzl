@@ -61,7 +61,7 @@ def inline_flake_attrs(mctx, *, tag, facts):
       the repository rule that this is an inline flake.
     """
     if "nixpkgs" not in tag.inputs:
-        fail("the inline flake of bazel_wrapper needs a nixpkgs input for buildEnv")
+        fail("the inline flake of 'bazel_wrapper' needs a 'nixpkgs' input for 'buildEnv'")
 
     files = inline_flake_files(
         mctx,

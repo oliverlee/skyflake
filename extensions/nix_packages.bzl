@@ -324,7 +324,7 @@ def _claim_flake_repositories(repo_owners, module):
     flake_names = {}
     for tag in flake_tags:
         if tag.name in flake_names:
-            fail("module {module} declares flake {flake} more than once".format(
+            fail("module '{module}' declares flake '{flake}' more than once".format(
                 module = module.name,
                 flake = tag.name,
             ))
@@ -335,10 +335,10 @@ def _claim_flake_repositories(repo_owners, module):
     for tag in flake_tags:
         if tag.name in repo_owners:
             fail((
-                "modules {first} and {second} both declare flake repository " +
-                "{repository}. To use this name in multiple modules, set " +
-                "`isolate = True` in `use_extension` and enable " +
-                "`--experimental_isolated_extension_usages`."
+                "modules '{first}' and '{second}' both declare flake repository " +
+                "'{repository}'. To use this name in multiple modules, set " +
+                "'isolate = True' in 'use_extension' and enable " +
+                "'--experimental_isolated_extension_usages'."
             ).format(
                 first = repo_owners[tag.name],
                 second = module.name,
@@ -355,8 +355,8 @@ def _check_unique_packages(packages):
         flake_names = names[package.flake]
         if package.name in flake_names:
             fail((
-                "inline flake `{flake}` has packages `{package_a}` and " +
-                "`{package_b}`, both named `{package_name}`"
+                "inline flake '{flake}' has packages '{package_a}' and " +
+                "'{package_b}', both named '{package_name}'"
             ).format(
                 flake = package.flake,
                 package_a = flake_names[package.name],
@@ -400,7 +400,7 @@ def _nix_packages_impl(mctx):
 
         for package in packages:
             if package.flake not in flakes:
-                fail("module {module} does not declare flake {flake}".format(
+                fail("module '{module}' does not declare flake '{flake}'".format(
                     module = module.name,
                     flake = package.flake,
                 ))
@@ -411,7 +411,7 @@ def _nix_packages_impl(mctx):
             )
             if repo in flakes:
                 fail((
-                    "package {package} repository {repository} conflicts " +
+                    "package '{package}' repository '{repository}' conflicts " +
                     "with a flake hub repository of the same name"
                 ).format(
                     package = package.name,
@@ -419,16 +419,16 @@ def _nix_packages_impl(mctx):
                 ))
             if repo in repo_owners:
                 if repo_owners[repo] == module.name:
-                    fail("module {module} assigns repository name {repository} more than once".format(
+                    fail("module '{module}' assigns repository name '{repository}' more than once".format(
                         module = module.name,
                         repository = repo,
                     ))
                 else:
                     fail((
-                        "modules {first} and {second} both claim repository " +
-                        "{repository}. To use this name in multiple modules, set " +
-                        "`isolate = True` in `use_extension` and enable " +
-                        "`--experimental_isolated_extension_usages`."
+                        "modules '{first}' and '{second}' both claim repository " +
+                        "'{repository}'. To use this name in multiple modules, set " +
+                        "'isolate = True' in 'use_extension' and enable " +
+                        "'--experimental_isolated_extension_usages'."
                     ).format(
                         first = repo_owners[repo],
                         second = module.name,

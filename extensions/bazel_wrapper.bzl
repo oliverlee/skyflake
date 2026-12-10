@@ -248,7 +248,7 @@ def _bazel_wrapper_impl(mctx):
         tags.extend([(inline_flake_attrs, tag) for tag in module.tags.inline_flake])
 
     if len(tags) > 1:
-        fail("`bazel_wrapper` has more than one `flake` or `inline_flake` tag")
+        fail("'bazel_wrapper' has more than one 'flake' or 'inline_flake' tag")
 
     facts = {}
     attrs = {}
@@ -259,7 +259,7 @@ def _bazel_wrapper_impl(mctx):
         # `tools/bazel` is in the workspace of the root module and Bazel ignores
         # the dev dependencies of other modules.
         if not mctx.is_dev_dependency(tag):
-            fail("use the `bazel_wrapper` extension with `dev_dependency = True`")
+            fail("use the 'bazel_wrapper' extension with 'dev_dependency = True'")
 
         snapshot, attrs = tag_attrs(
             mctx,

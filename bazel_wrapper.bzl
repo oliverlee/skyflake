@@ -45,7 +45,7 @@ def bazel_wrapper(*, name = "bazel_wrapper", **kwargs):
         `tags`.
     """
     if native.package_name() != "tools":
-        fail("`bazel_wrapper` must be in the `tools` package: bazelisk runs `tools/bazel`")
+        fail("'bazel_wrapper' must be in the 'tools' package: bazelisk runs 'tools/bazel'")
 
     sh_binary(
         name = name + ".update",

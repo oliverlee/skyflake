@@ -2,11 +2,11 @@ load("@bazel_binaries//:defs.bzl", "bazel_binaries")
 load("//test:bazel_integration_test.bzl", "bazel_integration_test")
 
 _TESTS = {
-    "bare_name": "inline flake test has package entry a without an input prefix and no `nixpkgs` input",
+    "bare_name": "inline flake 'test' has package entry 'a' without an input prefix and no 'nixpkgs' input",
     "build": "a from packages, b from legacyPackages",
-    "collision": "inline flake `test` has packages `local#a` and `local#nested.a`, both named `a`",
-    "unlocked": "input `local` of inline flake `test` has no flake.lock that locks all of its inputs",
-    "unpinned": "input `local` of inline flake `test` doesn't pin a commit",
+    "collision": "inline flake 'test' has packages 'local#a' and 'local#nested.a', both named 'a'",
+    "unlocked": "input 'local' of inline flake 'test' has no flake.lock that locks all of its inputs",
+    "unpinned": "input 'local' of inline flake 'test' doesn't pin a commit",
 }
 
 [
