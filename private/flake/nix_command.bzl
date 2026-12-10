@@ -44,6 +44,37 @@ def nix_config_options(nix_config):
         options.extend(["--option", name, value])
     return options
 
+def nix_build(rctx, *, installable, nix_config, timeout, out_link = None, no_build = False):
+    """Runs [`nix build`](https://nix.dev/manual/nix/latest/command-ref/new-cli/nix3-build).
+
+    Args:
+      rctx: The repository context.
+      installable: A flake output, e.g. `path:/path/to/flake#zlib^dev`, or a
+        store path.
+      nix_config: Map of Nix settings.
+      timeout: Timeout in seconds.
+      out_link: Prefix for the symlinks to the build results, as for `nix
+        build --out-link`. A symlink keeps Nix from garbage collecting the
+        output. If `None`, creates no symlinks.
+      no_build: Whether to fail instead of building a derivation. Nix still
+        substitutes store paths from a binary cache.
+
+    Returns:
+      The result of `rctx.execute`.
+    """
+
+    # `--max-jobs 0` comes after the Nix settings, so that it overrides a
+    # `max-jobs` setting.
+    return nix(
+        rctx,
+        ["build"] +
+        (["--out-link", out_link] if out_link else ["--no-link"]) +
+        nix_config_options(nix_config) +
+        (["--max-jobs", "0"] if no_build else []) +
+        [installable],
+        timeout = timeout,
+    )
+
 def last_line(stderr):
     """Returns the error in the stderr of `nix`.
 
