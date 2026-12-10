@@ -2,8 +2,9 @@
 #
 # Builds '$OUTPUT' of '$PACKAGE' of the flake in 'test/package/flake/' for the
 # test named '$TEST'. With 'SKYFLAKE_VERBOSE', `flake_package` prints whether it
-# fetches or builds the output. If '$REQUIRE_CACHE_FETCH' is set, the build
-# fails instead of building the package. If '$NEEDS_LOCKFILE' is set,
+# fetches or builds the output. If '$EXPECT' is `fetch`, the test copies the
+# package to a local binary cache first. If '$REQUIRE_CACHE_FETCH' is set, a
+# build fails instead of building the package. If '$NEEDS_LOCKFILE' is set,
 # `bazel mod deps` records the store paths in the lockfile first.
 
 set -euo pipefail
@@ -19,9 +20,23 @@ if [[ "$EXPECT" == fetch ]]; then
   fi
 fi
 
+# The test's binary cache and the key that signs its store paths. The cache
+# directory exists before Nix reads it: the Nix daemon would otherwise create it
+# as its own user, and the test couldn't delete it.
+binary_cache="$PWD/binary_cache"
+secret_key="$PWD/secret_key"
+mkdir -p "$binary_cache"
+echo "StoreDir: /nix/store" > "$binary_cache/nix-cache-info"
+nix key generate-secret --key-name skyflake-package-test > "$secret_key"
+public_key="$(nix key convert-secret-to-public < "$secret_key")"
+
+module="$(< "$RUNFILES_DIR/$MODULE")"
+module="${module//\{BINARY_CACHE\}/file://$binary_cache}"
+module="${module//\{PUBLIC_KEY\}/$public_key}"
+
 mkdir -p package_test/flake
 cp "$RUNFILES_DIR/$WORKSPACE_BAZELRC" package_test/.bazelrc
-cp "$RUNFILES_DIR/$MODULE" package_test/MODULE.bazel
+printf '%s\n' "$module" > package_test/MODULE.bazel
 touch package_test/BUILD.bazel
 cp "$RUNFILES_DIR/$FLAKE" package_test/flake/flake.nix
 printf %s "$TEST" > package_test/flake/name
@@ -29,6 +44,11 @@ echo "$TEST $(date +%s)" > package_test/flake/timestamp
 cd package_test
 
 store_path="$(nix eval --raw "path:$PWD/flake#$PACKAGE.$OUTPUT.outPath")"
+
+if [[ "$EXPECT" == fetch ]]; then
+  nix build --no-link "path:$PWD/flake#$PACKAGE^$OUTPUT"
+  nix copy --to "file://$binary_cache?secret-key=$secret_key" "$store_path"
+fi
 
 # The out link of an earlier run is a garbage collector root of the package.
 delete_package() {
