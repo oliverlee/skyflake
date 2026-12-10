@@ -26,4 +26,4 @@ if package != null then
 else if legacyPackage != null then
   legacyPackage
 else
-  throw "input ${input} has no package ${builtins.concatStringsSep "." path} for ${system}"
+  throw "input '${input}' has no package '${builtins.concatStringsSep "." path}' for '${system}'"

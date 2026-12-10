@@ -117,12 +117,12 @@ function realise
 {
   local name="$1" out_path="$2" store_path="$3"
   if [[ -z "$store_path" ]]; then
-    echo "building $name from the flake: $lockfile has no store path of $name for this flake on $system" >&2
+    echo "building '$name' from the flake: '$lockfile' has no store path of '$name' for this flake on '$system'" >&2
   elif nix_command build --out-link "$out_path" "${nix_options[@]+"${nix_options[@]}"}" "$store_path"; then
     readlink "$out_path"
     return
   else
-    echo "building $name from the flake: unable to fetch $store_path" >&2
+    echo "building '$name' from the flake: unable to fetch '$store_path'" >&2
   fi
   nix_command build --out-link "$out_path" "${nix_options[@]+"${nix_options[@]}"}" "path:${flake_path}#$name^out"
   readlink "$out_path"
@@ -156,7 +156,7 @@ if [[ ! -f "$state_dir/hash" || "$(< "$state_dir/hash")" != "$files_hash" ]]; th
 
   if [[ "$bash_as_shell_executable" == true ]]; then
     if [[ ! -x "$env_path/bin/bash" ]]; then
-      echo "package $package has no bin/bash for --shell_executable" >&2
+      echo "package '$package' has no 'bin/bash' for '--shell_executable'" >&2
       exit 1
     fi
     rc+=("common --shell_executable=$env_path/bin/bash")
@@ -164,7 +164,7 @@ if [[ ! -f "$state_dir/hash" || "$(< "$state_dir/hash")" != "$files_hash" ]]; th
 
   if [[ "$ld_library_path" == true ]]; then
     if [[ ! -d "$env_path/lib" ]]; then
-      echo "package $package has no lib/ for LD_LIBRARY_PATH" >&2
+      echo "package '$package' has no 'lib/' for 'LD_LIBRARY_PATH'" >&2
       exit 1
     fi
     rc+=(

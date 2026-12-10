@@ -2,8 +2,8 @@ load("@bazel_binaries//:defs.bzl", "bazel_binaries")
 load("//test:bazel_integration_test.bzl", "bazel_integration_test")
 
 _TESTS = {
-    "no_nixpkgs": "the inline flake of bazel_wrapper needs a nixpkgs input for buildEnv",
-    "two_tags": "`bazel_wrapper` has more than one `flake` or `inline_flake` tag",
+    "no_nixpkgs": "the inline flake of 'bazel_wrapper' needs a 'nixpkgs' input for 'buildEnv'",
+    "two_tags": "'bazel_wrapper' has more than one 'flake' or 'inline_flake' tag",
 }
 
 [

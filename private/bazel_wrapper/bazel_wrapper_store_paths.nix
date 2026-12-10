@@ -90,7 +90,7 @@ let
 in
 if inlineFlake && candidates == [ ] then
   throw ''
-    ${lockfile} has no bazel_wrapper snapshot. Create it with:
+    '${lockfile}' has no 'bazel_wrapper' snapshot. Create it with:
 
       SKYFLAKE_SKIP_WRAPPER=1 bazelisk mod deps --lockfile_mode=update
   ''

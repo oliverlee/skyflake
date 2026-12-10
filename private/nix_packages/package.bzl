@@ -69,11 +69,11 @@ def package_build_file_content(package):
     if package.build_file_content:
         return package.build_file_content
     if not package.binaries:
-        fail("package {} sets neither binaries nor build_file_content".format(
+        fail("package '{}' sets neither 'binaries' nor 'build_file_content'".format(
             package.name,
         ))
     if "out" not in package.outputs:
-        fail("package {} sets binaries without the out output".format(
+        fail("package '{}' sets 'binaries' without the 'out' output".format(
             package.name,
         ))
 

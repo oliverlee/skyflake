@@ -8,7 +8,7 @@ status=0
 for generated in "$@"; do
   doc="${generated%_generated.md}.md"
   if [[ "$(< "$generated")" != "$(< "$doc")" ]]; then
-    echo "$doc is stale" >&2
+    echo "'$doc' is stale" >&2
     status=1
   fi
 done

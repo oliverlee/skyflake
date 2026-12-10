@@ -15,8 +15,8 @@ def hub_targets_for_package(module, package):
     if not package.build_file_content:
         if package.targets:
             fail((
-                "module {module} sets `targets` of package {package} without " +
-                "`build_file_content`"
+                "module '{module}' sets 'targets' of package '{package}' without " +
+                "'build_file_content'"
             ).format(
                 module = module.name,
                 package = package.name,
@@ -25,8 +25,8 @@ def hub_targets_for_package(module, package):
 
     if not package.targets and not package.repo_name:
         fail((
-            "module {module} sets `build_file_content` of package {package} without " +
-            "`targets` or `repo_name`"
+            "module '{module}' sets 'build_file_content' of package '{package}' without " +
+            "'targets' or 'repo_name'"
         ).format(
             module = module.name,
             package = package.name,

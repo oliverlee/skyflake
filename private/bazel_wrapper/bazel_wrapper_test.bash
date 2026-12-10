@@ -20,7 +20,7 @@ function check
 }
 
 if [[ ! -x "$WRAPPER" || "$(< "$GENERATED")" != "$(< "$WRAPPER")" ]]; then
-  printf '%s is stale. Run:\n\n  bazelisk run %s.update\n\n' "$WRAPPER" "${TEST_TARGET%.test}" >&2
+  printf "'%s' is stale. Run:\n\n  bazelisk run %s.update\n\n" "$WRAPPER" "${TEST_TARGET%.test}" >&2
   status=1
 fi
 

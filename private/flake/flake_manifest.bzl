@@ -24,7 +24,7 @@ def _eval_flake(mctx, function, flake_file):
     """
     flake_path = mctx.path(flake_file)
     if flake_path.basename != "flake.nix":
-        fail("{} is not a flake.nix".format(flake_file))
+        fail("'{}' is not a flake.nix".format(flake_file))
 
     # A `path:` flake can't use a path with a symlink in it.
     path = flake_path.realpath.dirname
@@ -44,10 +44,10 @@ def _eval_flake(mctx, function, flake_file):
         timeout = EVAL_TIMEOUT_SECONDS,
     )
     if result.return_code != 0:
-        fail("failed to evaluate {} of {}:\n{}".format(
-            function,
-            path,
-            result.stderr,
+        fail("failed to evaluate '{function}' of '{path}':\n{stderr}".format(
+            function = function,
+            path = path,
+            stderr = result.stderr,
         ))
     return json.decode(result.stdout)
 

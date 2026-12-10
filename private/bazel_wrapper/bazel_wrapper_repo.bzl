@@ -65,7 +65,7 @@ def _env_bash(rctx, snapshot):
     system = _nix_system(rctx)
     packages = snapshot["store_paths"].get(system, {})
     if "out" not in packages.get(rctx.attr.package, {}):
-        fail("the bazel_wrapper flake has no package {package} with an out output for {system}".format(
+        fail("the 'bazel_wrapper' flake has no package '{package}' with an 'out' output for '{system}'".format(
             package = rctx.attr.package,
             system = system,
         ))
@@ -97,8 +97,8 @@ repo_env_library_path={repo_env_library_path}
 def _bazel_wrapper_repo_impl(rctx):
     if not rctx.attr.package:
         fail(
-            "the `bazel_wrapper` repository was requested, but no `flake` or " +
-            "`inline_flake` tag was declared",
+            "the 'bazel_wrapper' repository was requested, but no 'flake' or " +
+            "'inline_flake' tag was declared",
         )
 
     snapshot = json.decode(rctx.attr.snapshot)

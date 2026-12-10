@@ -12,7 +12,7 @@ cd "$BUILD_WORKSPACE_DIRECTORY"
 # `--lockfile_mode=error` in each example needs the updated lockfile.
 while (($#)); do
   cat "$runfiles/$1" > "$2"
-  echo "updated $2"
+  echo "updated '$2'"
   shift 2
 done
 
