@@ -3495,7 +3495,7 @@
     },
     "@@skyflake~//extensions:nix_packages.bzl%nix_packages": {
       "general": {
-        "bzlTransitiveDigest": "KAj1D6cA5KUU642CcpW3NI87QE3QQkfedFecq7iSPvw=",
+        "bzlTransitiveDigest": "RyJ3GbFbk/K69sFiflweGa0ViGBHe7hnsD8FJ1P4mrs=",
         "recordedFileInputs": {
           "@@//tools/nix/packages.nix": "a5e703f6d918e5f1aaf1aa070d8c48792c7c3aac92995b1091d0422d590f6dff",
           "@@//tools/nix/flake.nix": "363c01755d17e52993733bf6ae38119fb54fbeec649da1670c33a528dd652d49",
