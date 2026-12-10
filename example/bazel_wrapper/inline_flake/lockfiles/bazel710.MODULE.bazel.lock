@@ -3389,7 +3389,7 @@
     },
     "@@skyflake~//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "general": {
-        "bzlTransitiveDigest": "qVzOWSAKiKSY/mKUyPQpUsfHIJiPJTv+oPHhWleIOUs=",
+        "bzlTransitiveDigest": "zFynpI7QV0najS2xXCspIVfnRrxEiLSWrwrWZi/hpvA=",
         "recordedFileInputs": {
           "@@skyflake~//private/flake/inline_flake_lookup.nix": "80eed743af28ffb3049235c3ad89bcd4a9e9022a6b2ad4504ba8a9a42fa54392",
           "@@skyflake~//private/flake/flake_manifest.nix": "2214419974e3fe7196dabd49fd24abd7f64837bfcdf0de8b0528e0dc0c8440e9",

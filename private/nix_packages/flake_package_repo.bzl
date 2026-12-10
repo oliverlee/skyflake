@@ -1,6 +1,6 @@
 """Repository rule that fetches or builds the outputs of a package of a flake."""
 
-load("//private/flake:nix_command.bzl", "last_line", "nix", "nix_config_options")
+load("//private/flake:nix_command.bzl", "last_line", "nix", "nix_build")
 load(":package.bzl", "package_build_file_content", "package_fetch_paths")
 
 visibility(["//extensions"])
@@ -78,10 +78,12 @@ def _fetch(rctx, *, store_path, out_link, verbose):
     Returns:
       The reason the fetch failed, or `None`.
     """
-    fetched = nix(
+    fetched = nix_build(
         rctx,
-        ["build", "--out-link", out_link, store_path] + nix_config_options(rctx.attr.nix_config),
+        installable = store_path,
+        nix_config = rctx.attr.nix_config,
         timeout = rctx.attr.fetch_timeout,
+        out_link = out_link,
     )
     if fetched.return_code != 0:
         # The stderr may be empty, e.g. after a timeout. An empty reason would
@@ -98,36 +100,46 @@ def _fetch(rctx, *, store_path, out_link, verbose):
         ))
     return None
 
-def _build(rctx, *, flake_path, installable, reason, verbose):
+def _build(rctx, *, flake_path, attribute, reason, verbose):
     """Builds an output of the package from the flake.
+
+    If `SKYFLAKE_REQUIRE_CACHE_FETCH` is set, fails instead of building a
+    derivation. Nix can still use the output from the local store or
+    substitute it from a binary cache.
 
     Args:
       rctx: The repository context.
       flake_path: Path to the flake directory.
-      installable: The output in the flake, e.g. `zlib^dev`.
+      attribute: Attribute path of the package in the flake, followed by `^`
+        and the output, e.g. `zlib^dev`.
       reason: Why the store path wasn't fetched.
       verbose: Whether to print the reason and the output of `nix build`.
     """
-    built = nix(
+    require_cache_fetch = bool(rctx.os.environ.get(_REQUIRE_CACHE_FETCH))
+    built = nix_build(
         rctx,
-        [
-            "build",
-            "--out-link",
-            _OUT_LINK_PREFIX,
-            "path:{}#{}".format(flake_path, installable),
-        ] + nix_config_options(rctx.attr.nix_config),
+        installable = "path:{}#{}".format(flake_path, attribute),
+        nix_config = rctx.attr.nix_config,
         timeout = rctx.attr.build_timeout,
+        out_link = _OUT_LINK_PREFIX,
+        no_build = require_cache_fetch,
     )
+    if built.return_code != 0 and require_cache_fetch:
+        fail("unable to find the store path of '{attribute}' in a binary cache: {reason}\n{stderr}".format(
+            attribute = attribute,
+            reason = reason,
+            stderr = built.stderr,
+        ))
     if built.return_code != 0:
-        fail("failed to build '{installable}' (build timeout {timeout} s):\n{stderr}".format(
-            installable = installable,
+        fail("failed to build '{attribute}' (build timeout {timeout} s):\n{stderr}".format(
+            attribute = attribute,
             timeout = rctx.attr.build_timeout,
             stderr = built.stderr,
         ))
     if verbose:
         # buildifier: disable=print
-        print("built '{installable}' from the flake: {reason}\n{stderr}".format(
-            installable = installable,
+        print("built '{attribute}' from the flake: {reason}\n{stderr}".format(
+            attribute = attribute,
             reason = reason,
             stderr = built.stderr,
         ))
@@ -151,7 +163,7 @@ def _flake_package_impl(rctx):
     verbose = bool(rctx.os.environ.get(_VERBOSE))
     recorded = _store_paths(rctx, flake_path)
     for output in rctx.attr.outputs:
-        installable = "{}^{}".format(rctx.attr.package, output)
+        attribute = "{}^{}".format(rctx.attr.package, output)
 
         # The out link keeps Nix from garbage collecting the store path until
         # the repository is deleted.
@@ -159,7 +171,7 @@ def _flake_package_impl(rctx):
         if output != "out":
             out_link += "-" + output
 
-        if recorded.reason:
+        if not recorded.store_paths:
             reason = recorded.reason
         elif output in recorded.store_paths:
             reason = _fetch(
@@ -169,22 +181,20 @@ def _flake_package_impl(rctx):
                 verbose = verbose,
             )
         else:
-            fail("package '{package}' has no output '{output}', only {outputs}".format(
+            fail((
+                "package '{package}' has no output '{output}'. Remove it from " +
+                "'outputs'. The package has these outputs:\n\n{available}\n"
+            ).format(
                 package = rctx.attr.package,
                 output = output,
-                outputs = ", ".join(["'{}'".format(name) for name in sorted(recorded.store_paths)]),
+                available = "\n".join(sorted(recorded.store_paths)),
             ))
 
         if reason:
-            if rctx.os.environ.get(_REQUIRE_CACHE_FETCH):
-                fail("unable to find the store path of '{installable}' in a binary cache: {reason}".format(
-                    installable = installable,
-                    reason = reason,
-                ))
             _build(
                 rctx,
                 flake_path = flake_path,
-                installable = installable,
+                attribute = attribute,
                 reason = reason,
                 verbose = verbose,
             )
