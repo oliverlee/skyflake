@@ -1,6 +1,6 @@
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
-load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("@stardoc//stardoc:stardoc.bzl", "stardoc")
+load("//tools/rules:diff_test.bzl", "diff_test")
 
 DOCS = {
     "bazel_wrapper": "//:bazel_wrapper",
@@ -25,9 +25,12 @@ sh_binary(
     data = [name + "_generated.md" for name in DOCS],
 )
 
-sh_test(
-    name = "docs_test",
-    srcs = ["docs_test.bash"],
-    args = ["$(rootpath {}_generated.md)".format(name) for name in DOCS],
-    data = [name + "_generated.md" for name in DOCS] + [name + ".md" for name in DOCS],
-)
+[
+    diff_test(
+        name = name + "_docs_test",
+        failure_message = "Run:\n\n  bazelisk run //docs:update\n",
+        file1 = name + ".md",
+        file2 = name + "_generated.md",
+    )
+    for name in DOCS
+]

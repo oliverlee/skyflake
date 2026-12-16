@@ -654,13 +654,17 @@
       }
     },
     "//extensions:nix_packages.bzl%nix_packages": {
-      "sha256-USxYh7uGSVNsiN5/TPuDq9otHL7dZoyzLJtUhdJIv8Y=": {
-        "hash": "sha256-USxYh7uGSVNsiN5/TPuDq9otHL7dZoyzLJtUhdJIv8Y=",
+      "sha256-uR8zfYFKJt+z3HXjtixgrbim2C9mOJKqyZghmicM6Zo=": {
+        "hash": "sha256-uR8zfYFKJt+z3HXjtixgrbim2C9mOJKqyZghmicM6Zo=",
         "store_paths": {
           "aarch64-darwin": {
             "cachix": {
               "bin": "/nix/store/781c78d7d9izirpy1hmvdji244dpkjy2-cachix-1.11.1-bin",
               "out": "/nix/store/6q2b2yg0g3xl946ydlx5k0l2y852hrd0-cachix-1.11.1"
+            },
+            "diffutils": {
+              "info": "/nix/store/pjmkma4wlkgxq0vyphvla7ra9jridgm2-diffutils-3.12-info",
+              "out": "/nix/store/mnyxxp6qsgavv4413fx6rg7jvqygk8q5-diffutils-3.12"
             },
             "nixfmt-tree": {
               "out": "/nix/store/yslq1mybph72vsm20az4kzbgakh87gqf-nixfmt-tree-2.6.0"
@@ -671,6 +675,10 @@
               "bin": "/nix/store/pa66g2dwkcr397zdqifqix28l8cwqzw3-cachix-1.11.1-bin",
               "out": "/nix/store/3aib4sm152h50zsvxrm81win8ql2d519-cachix-1.11.1"
             },
+            "diffutils": {
+              "info": "/nix/store/v5gn2l2rb273zj2yqg717iap5ihkl6da-diffutils-3.12-info",
+              "out": "/nix/store/4pgvcqkkimlhv6p9vhnarjkr9rhrxpvn-diffutils-3.12"
+            },
             "nixfmt-tree": {
               "out": "/nix/store/7qliw7gi0m23hgn62sgi7dqd6yagiiwq-nixfmt-tree-2.6.0"
             }
@@ -679,6 +687,10 @@
             "cachix": {
               "bin": "/nix/store/prq37azzifs7vrrgnpyx1psdjhh5h15r-cachix-1.11.1-bin",
               "out": "/nix/store/szzj1rshh57ivfc5xa4nvxn7wxxrjmwv-cachix-1.11.1"
+            },
+            "diffutils": {
+              "info": "/nix/store/xaql53d2zg83wqbgpw10g2yah6xsg456-diffutils-3.12-info",
+              "out": "/nix/store/82v57x7crgk014ikixd9p0v3rxg1ixkn-diffutils-3.12"
             },
             "nixfmt-tree": {
               "out": "/nix/store/0ys1nqvikwbw82pzcsrcyic3y7hzm14i-nixfmt-tree-2.6.0"
