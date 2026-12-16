@@ -1,0 +1,89 @@
+load("@bazel_binaries//:defs.bzl", "bazel_binaries")
+load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
+load("//tools/nested_bazel:nested_bazel_action.bzl", "nested_bazel_action")
+load("//tools/rules:diff_test.bzl", "diff_test")
+
+_INDEX = "@skyflake_package_build_closure_index//:package_build_closures.txt"
+
+_STORE_PATHS = "@skyflake_package_build_closure__test//:store_paths.txt"
+
+# Repository files to test in each case. When `bazel_remote_cache` is
+# `off`, no build closure repository is declared and the index is empty.
+_CASES = {
+    "disabled": {
+        "bazel_remote_cache": "off",
+        "labels": [_INDEX],
+        "versions": [
+            "7.1.0",
+            "pinned",
+            "9.x",
+        ],
+    },
+    "enabled": {
+        "bazel_remote_cache": "skip_signature_check",
+        "labels": [
+            _INDEX,
+            _STORE_PATHS,
+        ],
+        # `bazel_remote_cache` requires Bazel 8.8.
+        "versions": [
+            "pinned",
+            "9.x",
+        ],
+    },
+}
+
+[
+    expand_template(
+        name = "module_" + case,
+        out = "MODULE.bazel." + case,
+        substitutions = {
+            "{BAZEL_REMOTE_CACHE}": repr(config["bazel_remote_cache"]),
+            "{REPOS}": ", ".join([
+                '"{}"'.format(label[1:].partition("//")[0])
+                for label in config["labels"]
+            ]),
+        },
+        template = "MODULE.bazel.tpl",
+    )
+    for case, config in _CASES.items()
+]
+
+[
+    (
+        nested_bazel_action(
+            name = "{}_{}".format(name, version),
+            out = "{}_{}.txt".format(name, version),
+            bazel_binary = bazel_binaries.label(
+                bazel_binaries.versions.current if version == "pinned" else version,
+            ),
+            data = [
+                ".bazelrc",
+                "MODULE.bazel." + case,
+                "flake/flake.nix",
+                "flake/source.txt",
+            ],
+            env = {
+                "FLAKE": "$(execpath flake/flake.nix)",
+                "LABEL": label,
+                "MODULE": "$(execpath MODULE.bazel.{})".format(case),
+                "SOURCE": "$(execpath flake/source.txt)",
+                "WORKSPACE_BAZELRC": "$(execpath .bazelrc)",
+            },
+            runner = "package_build_closure.bash",
+        ),
+        diff_test(
+            name = "package_build_closure_{}_{}".format(name, version),
+            file1 = "expected.{}.{}".format(case, file),
+            file2 = ":{}_{}".format(name, version),
+        ),
+    )
+    for case, config in _CASES.items()
+    for label in config["labels"]
+    for file in [label.rpartition(":")[2]]
+    for name in ["{}_{}".format(
+        case,
+        file.rpartition(".")[0],
+    )]
+    for version in config["versions"]
+]

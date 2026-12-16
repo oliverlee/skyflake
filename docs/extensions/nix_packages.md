@@ -225,7 +225,7 @@ can't be fetched from a binary cache.
 
 <pre>
 nix_packages = use_extension("@skyflake//extensions:nix_packages.bzl", "nix_packages")
-nix_packages.flake(<a href="#nix_packages.flake-name">name</a>, <a href="#nix_packages.flake-build_timeout">build_timeout</a>, <a href="#nix_packages.flake-fetch_timeout">fetch_timeout</a>, <a href="#nix_packages.flake-flake_file">flake_file</a>, <a href="#nix_packages.flake-nix_config">nix_config</a>)
+nix_packages.flake(<a href="#nix_packages.flake-name">name</a>, <a href="#nix_packages.flake-bazel_remote_cache">bazel_remote_cache</a>, <a href="#nix_packages.flake-build_timeout">build_timeout</a>, <a href="#nix_packages.flake-fetch_timeout">fetch_timeout</a>, <a href="#nix_packages.flake-flake_file">flake_file</a>, <a href="#nix_packages.flake-nix_config">nix_config</a>)
 nix_packages.inline_flake(<a href="#nix_packages.inline_flake-name">name</a>, <a href="#nix_packages.inline_flake-build_timeout">build_timeout</a>, <a href="#nix_packages.inline_flake-fetch_timeout">fetch_timeout</a>, <a href="#nix_packages.inline_flake-inputs">inputs</a>, <a href="#nix_packages.inline_flake-nix_config">nix_config</a>, <a href="#nix_packages.inline_flake-packages">packages</a>, <a href="#nix_packages.inline_flake-systems">systems</a>)
 nix_packages.package(<a href="#nix_packages.package-name">name</a>, <a href="#nix_packages.package-binaries">binaries</a>, <a href="#nix_packages.package-build_file_content">build_file_content</a>, <a href="#nix_packages.package-flake">flake</a>, <a href="#nix_packages.package-outputs">outputs</a>, <a href="#nix_packages.package-package">package</a>, <a href="#nix_packages.package-repo_name">repo_name</a>,
                      <a href="#nix_packages.package-targets">targets</a>)
@@ -247,6 +247,7 @@ Declares a flake
 | Name  | Description | Type | Mandatory | Default |
 | :------------- | :------------- | :------------- | :------------- | :------------- |
 | <a id="nix_packages.flake-name"></a>name |  Name of the hub repository. `package` tags in this module refer to the flake by this name.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
+| <a id="nix_packages.flake-bazel_remote_cache"></a>bazel_remote_cache |  Records the flake's build closures for importing NARs from Bazel's cache, without checking signatures. The import isn't implemented yet. Requires Bazel 8.8+.   | String | optional |  `"off"`  |
 | <a id="nix_packages.flake-build_timeout"></a>build_timeout |  Timeout in seconds to build an output from the flake   | Integer | optional |  `1800`  |
 | <a id="nix_packages.flake-fetch_timeout"></a>fetch_timeout |  Timeout in seconds to fetch an output from a binary cache   | Integer | optional |  `600`  |
 | <a id="nix_packages.flake-flake_file"></a>flake_file |  `flake.nix` of the flake. Every file in its directory is part of the flake.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
