@@ -48,6 +48,10 @@ use_repo(nix_packages, "nixpkgs")
 is a repository of its own, fetched only when one of its targets is used. The
 hub repository aliases its targets with [`alias`].
 
+Each `package` tag must refer to a `flake` or `inline_flake` declared in the
+same module. The extension checks these references before evaluating any
+flakes.
+
 Every file in the flake directory, e.g. a `BUILD.bazel` file next to
 `flake.nix`, is part of the flake. Every package must evaluate for every system
 listed by the flake.

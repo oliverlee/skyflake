@@ -46,6 +46,10 @@ use_repo(nix_packages, "nixpkgs")
 is a repository of its own, fetched only when one of its targets is used. The
 hub repository aliases its targets with [`alias`].
 
+Each `package` tag must refer to a `flake` or `inline_flake` declared in the
+same module. The extension checks these references before evaluating any
+flakes.
+
 Every file in the flake directory, e.g. a `BUILD.bazel` file next to
 `flake.nix`, is part of the flake. Every package must evaluate for every system
 listed by the flake.
@@ -365,6 +369,80 @@ def _check_unique_packages(packages):
             ))
         flake_names[package.name] = package.package
 
+def _group_packages(module, packages):
+    """Groups a module's packages by their declared flake.
+
+     Fails if a package references a flake not declared by the module.
+
+     Args:
+       module: The module whose flake declarations are used for grouping.
+       packages: The module's `package` tags and stand-in tags.
+
+     Returns:
+       A mapping from each declared flake name to its packages. Flakes with
+       no packages are included with an empty list.
+     """
+    mapping = {
+        tag.name: []
+        for tag in module.tags.flake + module.tags.inline_flake
+    }
+    for package in packages:
+        if package.flake not in mapping:
+            fail("module '{module}' does not declare flake '{flake}'".format(
+                module = module.name,
+                flake = package.flake,
+            ))
+        mapping[package.flake].append(package)
+    return mapping
+
+def _claim_package_repository(repo_owners, module, flakes, package):
+    """Determines and claims a package's repository name.
+
+    Fails if the repository name conflicts with a flake hub repository or
+    has already been claimed by this or another module.
+
+    Args:
+      repo_owners: Mapping of claimed repository names to their owning modules.
+      module: The module declaring the package.
+      flakes: The module's flake states, keyed by flake name.
+      package: A `package` tag or a stand-in tag.
+
+    Returns:
+      The package's repository name, using `repo_name` if specified or
+      `{flake}__{package}` otherwise.
+    """
+    repo = package.repo_name or "{flake}__{package}".format(
+        flake = package.flake,
+        package = package.name,
+    )
+    if repo in flakes:
+        fail((
+            "package '{package}' repository '{repository}' conflicts " +
+            "with a flake hub repository of the same name"
+        ).format(
+            package = package.name,
+            repository = repo,
+        ))
+    if repo in repo_owners:
+        if repo_owners[repo] == module.name:
+            fail("module '{module}' assigns repository name '{repository}' more than once".format(
+                module = module.name,
+                repository = repo,
+            ))
+        else:
+            fail((
+                "modules '{first}' and '{second}' both claim repository " +
+                "'{repository}'. To use this name in multiple modules, set " +
+                "'isolate = True' in 'use_extension' and enable " +
+                "'--experimental_isolated_extension_usages'."
+            ).format(
+                first = repo_owners[repo],
+                second = module.name,
+                repository = repo,
+            ))
+    repo_owners[repo] = module.name
+    return repo
+
 def _nix_packages_impl(mctx):
     previous_facts = getattr(mctx, "facts", None)
     facts = {}
@@ -374,12 +452,14 @@ def _nix_packages_impl(mctx):
         _claim_flake_repositories(repo_owners, module)
         packages = module.tags.package + inline_packages_of(module.tags.inline_flake)
         _check_unique_packages(packages)
+        packages_for = _group_packages(module, packages)
 
         flakes = {}
         for tag in module.tags.flake:
             flakes[tag.name] = flake_state_from_tag(
                 mctx,
                 tag = tag,
+                packages = packages_for[tag.name],
                 facts = previous_facts or {},
             )
 
@@ -387,64 +467,24 @@ def _nix_packages_impl(mctx):
             flakes[tag.name] = inline_flake_state_from_tag(
                 mctx,
                 tag = tag,
-                packages = [
-                    package
-                    for package in packages
-                    if package.flake == tag.name
-                ],
+                packages = packages_for[tag.name],
                 facts = previous_facts or {},
             )
 
-        for flake in flakes.values():
+        for name, flake in flakes.items():
             facts[flake.manifest["hash"]] = flake.manifest
 
-        for package in packages:
-            if package.flake not in flakes:
-                fail("module '{module}' does not declare flake '{flake}'".format(
-                    module = module.name,
-                    flake = package.flake,
-                ))
-            flake = flakes[package.flake]
-            repo = package.repo_name or "{flake}__{package}".format(
-                flake = package.flake,
-                package = package.name,
-            )
-            if repo in flakes:
-                fail((
-                    "package '{package}' repository '{repository}' conflicts " +
-                    "with a flake hub repository of the same name"
-                ).format(
-                    package = package.name,
-                    repository = repo,
-                ))
-            if repo in repo_owners:
-                if repo_owners[repo] == module.name:
-                    fail("module '{module}' assigns repository name '{repository}' more than once".format(
-                        module = module.name,
-                        repository = repo,
-                    ))
-                else:
-                    fail((
-                        "modules '{first}' and '{second}' both claim repository " +
-                        "'{repository}'. To use this name in multiple modules, set " +
-                        "'isolate = True' in 'use_extension' and enable " +
-                        "'--experimental_isolated_extension_usages'."
-                    ).format(
-                        first = repo_owners[repo],
-                        second = module.name,
-                        repository = repo,
-                    ))
-            repo_owners[repo] = module.name
-            flake.repos[package.name] = repo
-            flake.targets[package.name] = hub_targets_for_package(module, package)
+            for package in flake.packages:
+                repo = _claim_package_repository(repo_owners, module, flakes, package)
+                flake.repos[package.name] = repo
+                flake.targets[package.name] = hub_targets_for_package(module, package)
 
-            flake_package_repo(
-                name = repo,
-                flake = flake,
-                package = package,
-            )
+                flake_package_repo(
+                    name = repo,
+                    flake = flake,
+                    package = package,
+                )
 
-        for name, flake in flakes.items():
             hub_repo(
                 name = name,
                 repos = flake.repos,
