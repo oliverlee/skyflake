@@ -99,6 +99,11 @@ native_binary(
     repo_name = "cachix",
 )
 nix_packages.package(
+    name = "diffutils",
+    binaries = ["diff"],
+    flake = "nixpkgs",
+)
+nix_packages.package(
     name = "nixfmt-tree",
     binaries = ["treefmt"],
     flake = "nixpkgs",
