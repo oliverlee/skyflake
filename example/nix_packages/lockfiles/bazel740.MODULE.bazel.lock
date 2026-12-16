@@ -1665,7 +1665,7 @@
     },
     "@@skyflake~//extensions:nix_packages.bzl%nix_packages": {
       "general": {
-        "bzlTransitiveDigest": "iq4CJm8er5R/cl/eWX9rX4RnX81bJnza+3n6bAhWITo=",
+        "bzlTransitiveDigest": "F0H+bUpn6l0a+SplKxQDfAdTL/uPMpUkUhoqheN9orI=",
         "usagesDigest": "hmr+BxD4iIpO2Iy6w6H6r1NBocp5slXoTyrprwjYfP8=",
         "recordedFileInputs": {
           "@@//tools/nix/packages.nix": "a5e703f6d918e5f1aaf1aa070d8c48792c7c3aac92995b1091d0422d590f6dff",
@@ -1732,6 +1732,29 @@
               "package": "zlib"
             }
           },
+          "nixpkgs": {
+            "bzlFile": "@@skyflake~//private/nix_packages:hub_repo.bzl",
+            "ruleClassName": "hub_repo",
+            "attributes": {
+              "repos": {
+                "diff": "nixpkgs__diff",
+                "hello": "nixpkgs__hello",
+                "zlib": "zlib"
+              },
+              "targets": {
+                "diff": [
+                  "cmp",
+                  "diff"
+                ],
+                "hello": [
+                  "hello"
+                ],
+                "zlib": [
+                  "zlib"
+                ]
+              }
+            }
+          },
           "inline__diffutils": {
             "bzlFile": "@@skyflake~//private/nix_packages:flake_package_repo.bzl",
             "ruleClassName": "_flake_package_repo",
@@ -1772,29 +1795,6 @@
                 "out"
               ],
               "package": "hello"
-            }
-          },
-          "nixpkgs": {
-            "bzlFile": "@@skyflake~//private/nix_packages:hub_repo.bzl",
-            "ruleClassName": "hub_repo",
-            "attributes": {
-              "repos": {
-                "diff": "nixpkgs__diff",
-                "hello": "nixpkgs__hello",
-                "zlib": "zlib"
-              },
-              "targets": {
-                "diff": [
-                  "cmp",
-                  "diff"
-                ],
-                "hello": [
-                  "hello"
-                ],
-                "zlib": [
-                  "zlib"
-                ]
-              }
             }
           },
           "inline": {
