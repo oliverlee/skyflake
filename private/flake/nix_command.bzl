@@ -4,6 +4,7 @@ visibility([
     "//private/bazel_wrapper",
     "//private/flake",
     "//private/nix_packages",
+    "//private/remote_cache",
 ])
 
 # Timeouts for `nix` commands that fetch the inputs of a flake, e.g. nixpkgs.

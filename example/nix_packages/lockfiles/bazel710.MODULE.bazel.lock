@@ -14,7 +14,7 @@
   },
   "localOverrideHashes": {
     "bazel_tools": "1ae69322ac3823527337acf02016e8ee95813d8d356f47060255b8956fa642f0",
-    "skyflake": "7b70e5c3e49ecbbea3125625dcc4d4870f13840d48b0b13c582b993553b13686"
+    "skyflake": "9d0eedb731c2fde96e9e9c0b4fab2971925efa20ee79ffebfb692e62a458f26d"
   },
   "moduleDepGraph": {
     "<root>": {
@@ -166,6 +166,23 @@
           },
           "imports": {
             "skyflake_bazel_wrapper": "skyflake_bazel_wrapper"
+          },
+          "devImports": [],
+          "tags": [],
+          "hasDevUseExtension": false,
+          "hasNonDevUseExtension": true
+        },
+        {
+          "extensionBzlFile": "@skyflake//extensions:nix_packages.bzl",
+          "extensionName": "nix_packages",
+          "usingModule": "skyflake@_",
+          "location": {
+            "file": "@@skyflake~//:MODULE.bazel",
+            "line": 76,
+            "column": 29
+          },
+          "imports": {
+            "skyflake_package_build_closure_index": "skyflake_package_build_closure_index"
           },
           "devImports": [],
           "tags": [],
@@ -3469,7 +3486,7 @@
     },
     "@@skyflake~//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "general": {
-        "bzlTransitiveDigest": "zFynpI7QV0najS2xXCspIVfnRrxEiLSWrwrWZi/hpvA=",
+        "bzlTransitiveDigest": "D9kqs6l7RhG+LhlJFRBzThwTPoOMwBgdvXI/dvCcu3M=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
@@ -3495,7 +3512,7 @@
     },
     "@@skyflake~//extensions:nix_packages.bzl%nix_packages": {
       "general": {
-        "bzlTransitiveDigest": "F0H+bUpn6l0a+SplKxQDfAdTL/uPMpUkUhoqheN9orI=",
+        "bzlTransitiveDigest": "3fpC1EDMUw7dMx2iPBo/9Tdm5EEfNAakKD/do0xInpc=",
         "recordedFileInputs": {
           "@@//tools/nix/packages.nix": "a5e703f6d918e5f1aaf1aa070d8c48792c7c3aac92995b1091d0422d590f6dff",
           "@@//tools/nix/flake.nix": "363c01755d17e52993733bf6ae38119fb54fbeec649da1670c33a528dd652d49",
@@ -3525,6 +3542,13 @@
                 "dev"
               ],
               "package": "zlib"
+            }
+          },
+          "skyflake_package_build_closure_index": {
+            "bzlFile": "@@skyflake~//private/remote_cache:package_build_closure_repo.bzl",
+            "ruleClassName": "package_build_closure_index_repo",
+            "attributes": {
+              "package_build_closures": []
             }
           },
           "inline": {
@@ -3650,7 +3674,13 @@
           "useAllRepos": "NO",
           "reproducible": false
         },
-        "recordedRepoMappingEntries": []
+        "recordedRepoMappingEntries": [
+          [
+            "skyflake~",
+            "bazel_skylib",
+            "bazel_skylib~"
+          ]
+        ]
       }
     }
   }

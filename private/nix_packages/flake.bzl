@@ -13,7 +13,13 @@ visibility(["//extensions"])
 
 _INLINE_FLAKE_OUTPUTS_NIX = Label("//private/nix_packages:inline_flake_outputs.nix")
 
-def _flake_state(*, tag, manifest, packages, generated_files = None):
+def _flake_state(
+        *,
+        tag,
+        manifest,
+        packages,
+        generated_files = None,
+        enable_bazel_remote_cache = False):
     """Returns the extension's state for a flake.
 
     The state isn't a tag: it holds the `flake` or `inline_flake` tag, the
@@ -26,12 +32,16 @@ def _flake_state(*, tag, manifest, packages, generated_files = None):
       packages: The `package` tags and stand-in tags of the flake.
       generated_files: `{file-name: content}` generated for an
         `inline_flake` tag, or `None` for a `flake` tag.
+      enable_bazel_remote_cache: Whether to declare a repository containing the
+        flake's build closure store paths. Only `flake` tags currently support
+        this attribute.
 
     Returns:
       The flake state. Its `repos` and `targets` start empty, and the package
       loop fills them in.
     """
     return struct(
+        enable_bazel_remote_cache = enable_bazel_remote_cache,
         manifest = manifest,
         generated_files = generated_files,
         packages = packages,
@@ -76,6 +86,7 @@ def flake_state_from_tag(mctx, *, tag, packages, facts):
         tag = tag,
         manifest = flake_manifest,
         packages = packages,
+        enable_bazel_remote_cache = tag.enable_bazel_remote_cache,
     )
 
 def _package_entries_of_inline_flake(package_tags, tag):
