@@ -14,7 +14,7 @@
   },
   "localOverrideHashes": {
     "bazel_tools": "1ae69322ac3823527337acf02016e8ee95813d8d356f47060255b8956fa642f0",
-    "skyflake": "9d0eedb731c2fde96e9e9c0b4fab2971925efa20ee79ffebfb692e62a458f26d"
+    "skyflake": "4fc5ca96d18ecc31a4a3b16284c59f4be62e4a898891244bb1116baf895f8ee0"
   },
   "moduleDepGraph": {
     "<root>": {
@@ -183,6 +183,23 @@
           },
           "imports": {
             "skyflake_package_build_closure_index": "skyflake_package_build_closure_index"
+          },
+          "devImports": [],
+          "tags": [],
+          "hasDevUseExtension": false,
+          "hasNonDevUseExtension": true
+        },
+        {
+          "extensionBzlFile": "@skyflake//private/remote_cache:nix_nars.bzl",
+          "extensionName": "nix_nars",
+          "usingModule": "skyflake@_",
+          "location": {
+            "file": "@@skyflake~//:MODULE.bazel",
+            "line": 82,
+            "column": 25
+          },
+          "imports": {
+            "skyflake_nar_index": "skyflake_nar_index"
           },
           "devImports": [],
           "tags": [],
@@ -3512,7 +3529,7 @@
     },
     "@@skyflake~//extensions:nix_packages.bzl%nix_packages": {
       "general": {
-        "bzlTransitiveDigest": "ym4s9REEhSs2Z79BJiloEC36dS3exiajeIxv/8vyMK0=",
+        "bzlTransitiveDigest": "V2tI34pOBAieVk4TrrYwlxVkNcmO4XnwbViRz58rO40=",
         "recordedFileInputs": {
           "@@//tools/nix/packages.nix": "a5e703f6d918e5f1aaf1aa070d8c48792c7c3aac92995b1091d0422d590f6dff",
           "@@//tools/nix/flake.nix": "363c01755d17e52993733bf6ae38119fb54fbeec649da1670c33a528dd652d49",

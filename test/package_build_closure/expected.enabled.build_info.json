@@ -1,7 +1,7 @@
 {
   "build_timeout": 1234,
   "flake_file": "@@//:flake/flake.nix",
-  "hash": "sha256-en4bmnk2g0MSp+YGlFHU0O/3MHtuHT9/aDF0QPpIPqw=",
+  "hash": "sha256-ezRdOPVLY7UMsVvN8goqhaIR/zEpFGqy/dOxC52xX/c=",
   "nix_config": {
     "max-jobs": "2"
   },
