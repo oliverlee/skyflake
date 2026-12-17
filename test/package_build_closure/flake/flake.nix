@@ -39,6 +39,7 @@
               };
             in
             {
+              inherit library;
               tool = package system "skyflake-tool" { inherit library; };
               # `MODULE.bazel` has no `package` tag for this package.
               untagged = package system "skyflake-untagged" { };
