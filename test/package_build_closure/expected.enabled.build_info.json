@@ -1,0 +1,11 @@
+{
+  "build_timeout": 1234,
+  "flake_file": "@@//:flake/flake.nix",
+  "hash": "sha256-en4bmnk2g0MSp+YGlFHU0O/3MHtuHT9/aDF0QPpIPqw=",
+  "nix_config": {
+    "max-jobs": "2"
+  },
+  "packages": [
+    "tool"
+  ]
+}

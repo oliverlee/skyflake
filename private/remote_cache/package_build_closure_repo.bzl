@@ -2,6 +2,7 @@
 
 load("@bazel_skylib//lib:versions.bzl", "versions")
 load("//private/flake:nix_store_command.bzl", "nix_store_query")
+load("//private/flake:repo_attrs.bzl", "PACKAGE_BUILD_REPO_ATTRS")
 load(":package_build_closure.bzl", "package_derivation_paths")
 
 visibility(["//extensions"])
@@ -10,12 +11,17 @@ visibility(["//extensions"])
 # Bazel's remote cache, requires Bazel 8.8
 _MINIMUM_BAZEL_VERSION = "8.8.0"
 
+_BUILD_INFO_JSON = "build_info.json"
+
 def _write_lines(rctx, name, lines):
     """Writes `name` with one line per item in `lines`"""
     rctx.file(name, "".join([line + "\n" for line in lines]), executable = False)
+
+def _export_files(rctx, names):
+    """Writes a `BUILD.bazel` file that exports `names`"""
     rctx.file(
         "BUILD.bazel",
-        'exports_files(["{}"])\n'.format(name),
+        "exports_files({})\n".format(repr(names)),
         executable = False,
     )
 
@@ -53,11 +59,29 @@ def _package_build_closure_impl(rctx):
     store_paths = {path: True for path in sources + outputs}
 
     _write_lines(rctx, "store_paths.txt", sorted(store_paths))
+
+    # A machine that fetches `store_paths.txt` from Bazel's remote cache
+    # may need to evaluate the flake to obtain the derivations that produce
+    # the listed paths. Use the canonical label of `flake.nix` so it can
+    # find the flake in its own checkout.
+    rctx.file(
+        _BUILD_INFO_JSON,
+        json.encode_indent({
+            "build_timeout": rctx.attr.build_timeout,
+            "flake_file": str(rctx.attr.flake_file),
+            "hash": rctx.attr.flake_hash,
+            "nix_config": rctx.attr.nix_config,
+            "packages": rctx.attr.packages,
+        }, indent = "  ") + "\n",
+        executable = False,
+    )
+
+    _export_files(rctx, [_BUILD_INFO_JSON, "store_paths.txt"])
     return rctx.repo_metadata(reproducible = True)
 
 _package_build_closure_repo = repository_rule(
     implementation = _package_build_closure_impl,
-    attrs = {
+    attrs = PACKAGE_BUILD_REPO_ATTRS | {
         "flake_file": attr.label(
             mandatory = True,
             doc = "Label of the flake's `flake.nix`.",
@@ -73,10 +97,10 @@ _package_build_closure_repo = repository_rule(
         ),
     },
     doc = (
-        "Writes `store_paths.txt`, listing the store paths in the build " +
-        "closures of the specified packages for each system in the flake. " +
-        "The list includes package outputs, build dependency outputs, and " +
-        "source files. Nothing is built."
+        "Writes `store_paths.txt` listing source files and derivation outputs " +
+        "in the package build closures for each system in the flake. " +
+        "Records the flake label, hash, package names, and build settings in " +
+        "`build_info.json`. Evaluates the flake without building the packages."
     ),
 )
 
@@ -104,8 +128,10 @@ def package_build_closure_repo(*, name, flake):
 
     _package_build_closure_repo(
         name = name,
+        build_timeout = flake.tag.build_timeout,
         flake_file = flake.tag.flake_file,
         flake_hash = flake.manifest["hash"],
+        nix_config = flake.tag.nix_config,
         packages = sorted([
             package.package or package.name
             for package in flake.packages
@@ -119,6 +145,7 @@ def _package_build_closure_index_impl(rctx):
         "package_build_closures.txt",
         [str(label) for label in rctx.attr.package_build_closures],
     )
+    _export_files(rctx, ["package_build_closures.txt"])
 
     if hasattr(rctx, "repo_metadata"):
         return rctx.repo_metadata(reproducible = True)

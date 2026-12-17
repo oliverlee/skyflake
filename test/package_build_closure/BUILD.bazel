@@ -3,16 +3,16 @@ load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
 load("//tools/nested_bazel:nested_bazel_action.bzl", "nested_bazel_action")
 load("//tools/rules:diff_test.bzl", "diff_test")
 
-_INDEX = "@skyflake_package_build_closure_index//:package_build_closures.txt"
+_INDEX = "skyflake_package_build_closure_index"
 
-_STORE_PATHS = "@skyflake_package_build_closure__test//:store_paths.txt"
+_CLOSURE = "skyflake_package_build_closure__test"
 
 # Repository files to test in each case. When `enable_bazel_remote_cache` is
 # disabled, no build closure repository is declared and the index is empty.
 _CASES = {
     "disabled": {
         "enable_bazel_remote_cache": False,
-        "labels": [_INDEX],
+        "repos": {_INDEX: ["package_build_closures.txt"]},
         "versions": [
             "7.1.0",
             "pinned",
@@ -21,10 +21,13 @@ _CASES = {
     },
     "enabled": {
         "enable_bazel_remote_cache": True,
-        "labels": [
-            _INDEX,
-            _STORE_PATHS,
-        ],
+        "repos": {
+            _INDEX: ["package_build_closures.txt"],
+            _CLOSURE: [
+                "store_paths.txt",
+                "build_info.json",
+            ],
+        },
         # `enable_bazel_remote_cache` requires Bazel 8.8.
         "versions": [
             "pinned",
@@ -39,10 +42,7 @@ _CASES = {
         out = "MODULE.bazel." + case,
         substitutions = {
             "{ENABLE_BAZEL_REMOTE_CACHE}": str(config["enable_bazel_remote_cache"]),
-            "{REPOS}": ", ".join([
-                '"{}"'.format(label[1:].partition("//")[0])
-                for label in config["labels"]
-            ]),
+            "{REPOS}": ", ".join([repr(repo) for repo in config["repos"]]),
         },
         template = "MODULE.bazel.tpl",
     )
@@ -65,7 +65,7 @@ _CASES = {
             ],
             env = {
                 "FLAKE": "$(execpath flake/flake.nix)",
-                "LABEL": label,
+                "LABEL": "@{}//:{}".format(repo, file),
                 "MODULE": "$(execpath MODULE.bazel.{})".format(case),
                 "SOURCE": "$(execpath flake/source.txt)",
                 "WORKSPACE_BAZELRC": "$(execpath .bazelrc)",
@@ -79,8 +79,8 @@ _CASES = {
         ),
     )
     for case, config in _CASES.items()
-    for label in config["labels"]
-    for file in [label.rpartition(":")[2]]
+    for repo, files in config["repos"].items()
+    for file in files
     for name in ["{}_{}".format(
         case,
         file.rpartition(".")[0],
