@@ -3,6 +3,7 @@
 load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@bazel_skylib//lib:shell.bzl", "shell")
 load("//private/flake:nix_command.bzl", "nix_config_options")
+load("//private/flake:repo_attrs.bzl", "COMMON_FLAKE_REPO_ATTRS")
 
 visibility(["//extensions"])
 
@@ -144,7 +145,7 @@ exports_files(
 
 bazel_wrapper_repo = repository_rule(
     implementation = _bazel_wrapper_repo_impl,
-    attrs = {
+    attrs = COMMON_FLAKE_REPO_ATTRS | {
         "bash_as_shell_executable": attr.bool(
             doc = "`bin/bash` of `package` is the shell executable",
         ),
@@ -154,9 +155,6 @@ bazel_wrapper_repo = repository_rule(
         ),
         "ld_library_path": attr.bool(
             doc = "`lib/` of `package` is the `LD_LIBRARY_PATH`",
-        ),
-        "nix_config": attr.string_dict(
-            doc = "Nix settings for `nix build`",
         ),
         "package": attr.string(
             doc = "`bin/` of this package of the flake is the `PATH`. If " +
