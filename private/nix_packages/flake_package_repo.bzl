@@ -1,6 +1,7 @@
 """Repository rule that fetches or builds the outputs of a package of a flake."""
 
 load("//private/flake:nix_command.bzl", "last_line", "nix", "nix_build")
+load("//private/flake:repo_attrs.bzl", "PACKAGE_BUILD_REPO_ATTRS")
 load(":package.bzl", "package_build_file_content", "package_fetch_paths")
 
 visibility(["//extensions"])
@@ -213,12 +214,8 @@ def _flake_package_impl(rctx):
 
 _flake_package_repo = repository_rule(
     implementation = _flake_package_impl,
-    attrs = {
+    attrs = PACKAGE_BUILD_REPO_ATTRS | {
         "build_file_content": attr.string(mandatory = True),
-        "build_timeout": attr.int(
-            mandatory = True,
-            doc = "Timeout in seconds of `nix build` from the flake",
-        ),
         "manifest": attr.string(
             mandatory = True,
             doc = "JSON of the NAR hash of the flake directory and the store " +
@@ -236,9 +233,6 @@ _flake_package_repo = repository_rule(
             doc = "`{file-name: content}` of the flake generated for an " +
                   "`inline_flake` tag. Set either `flake_file` or " +
                   "`inline_flake_files`.",
-        ),
-        "nix_config": attr.string_dict(
-            doc = "Nix settings for `nix build`",
         ),
         "outputs": attr.string_list(
             mandatory = True,
