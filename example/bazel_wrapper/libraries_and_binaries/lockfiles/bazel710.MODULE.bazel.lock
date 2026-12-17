@@ -3450,7 +3450,7 @@
     },
     "@@skyflake~//extensions:nix_packages.bzl%nix_packages": {
       "general": {
-        "bzlTransitiveDigest": "V2tI34pOBAieVk4TrrYwlxVkNcmO4XnwbViRz58rO40=",
+        "bzlTransitiveDigest": "SkvYSlurTZdSepuY+URhB0Tswenn+AWZOJpmnnoqVeU=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
