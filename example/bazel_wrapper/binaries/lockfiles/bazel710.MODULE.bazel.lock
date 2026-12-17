@@ -14,7 +14,7 @@
   },
   "localOverrideHashes": {
     "bazel_tools": "1ae69322ac3823527337acf02016e8ee95813d8d356f47060255b8956fa642f0",
-    "skyflake": "7b70e5c3e49ecbbea3125625dcc4d4870f13840d48b0b13c582b993553b13686"
+    "skyflake": "9d0eedb731c2fde96e9e9c0b4fab2971925efa20ee79ffebfb692e62a458f26d"
   },
   "moduleDepGraph": {
     "<root>": {
@@ -85,6 +85,23 @@
           },
           "imports": {
             "skyflake_bazel_wrapper": "skyflake_bazel_wrapper"
+          },
+          "devImports": [],
+          "tags": [],
+          "hasDevUseExtension": false,
+          "hasNonDevUseExtension": true
+        },
+        {
+          "extensionBzlFile": "@skyflake//extensions:nix_packages.bzl",
+          "extensionName": "nix_packages",
+          "usingModule": "skyflake@_",
+          "location": {
+            "file": "@@skyflake~//:MODULE.bazel",
+            "line": 76,
+            "column": 29
+          },
+          "imports": {
+            "skyflake_package_build_closure_index": "skyflake_package_build_closure_index"
           },
           "devImports": [],
           "tags": [],
@@ -3437,7 +3454,7 @@
     },
     "@@skyflake~//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "general": {
-        "bzlTransitiveDigest": "JqnwZGgq88fzHxAaPh3IYwkuQMLrBRKuZ3/zrDUbJLI=",
+        "bzlTransitiveDigest": "UPQYhcp1IZWW0jUyHlTSotGHIw4SK9QSwsi3ufOjsrQ=",
         "recordedFileInputs": {
           "@@//tools/bazel_wrapper/flake.lock": "9f1e6b57b5d023c108c9ffca8befcb3c7397f170e3830c188ff6a0666cef1e40",
           "@@skyflake~//private/flake/flake_manifest.nix": "2214419974e3fe7196dabd49fd24abd7f64837bfcdf0de8b0528e0dc0c8440e9",
@@ -3461,6 +3478,34 @@
               "flake_file": "@@//tools:bazel_wrapper/flake.nix",
               "ld_library_path": false,
               "package": "default"
+            }
+          }
+        },
+        "moduleExtensionMetadata": {
+          "useAllRepos": "NO",
+          "reproducible": false
+        },
+        "recordedRepoMappingEntries": [
+          [
+            "skyflake~",
+            "bazel_skylib",
+            "bazel_skylib~"
+          ]
+        ]
+      }
+    },
+    "@@skyflake~//extensions:nix_packages.bzl%nix_packages": {
+      "general": {
+        "bzlTransitiveDigest": "3fpC1EDMUw7dMx2iPBo/9Tdm5EEfNAakKD/do0xInpc=",
+        "recordedFileInputs": {},
+        "recordedDirentsInputs": {},
+        "envVariables": {},
+        "generatedRepoSpecs": {
+          "skyflake_package_build_closure_index": {
+            "bzlFile": "@@skyflake~//private/remote_cache:package_build_closure_repo.bzl",
+            "ruleClassName": "package_build_closure_index_repo",
+            "attributes": {
+              "package_build_closures": []
             }
           }
         },

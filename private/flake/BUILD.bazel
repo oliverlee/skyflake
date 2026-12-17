@@ -16,5 +16,6 @@ bzl_library(
         "//extensions:__pkg__",
         "//private/bazel_wrapper:__pkg__",
         "//private/nix_packages:__pkg__",
+        "//private/remote_cache:__pkg__",
     ],
 )

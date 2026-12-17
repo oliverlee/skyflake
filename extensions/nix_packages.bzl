@@ -237,6 +237,11 @@ load(
     "hub_repo",
     "hub_targets_for_package",
 )
+load(
+    "//private/remote_cache:package_build_closure_repo.bzl",
+    "package_build_closure_index_repo",
+    "package_build_closure_repo",
+)
 
 DEFAULT_SYSTEMS = _DEFAULT_SYSTEMS
 
@@ -257,7 +262,13 @@ _NIX_PACKAGES_FLAKE_ATTRS = {
 }
 
 _flake = tag_class(
-    attrs = FLAKE_ATTRS | _NIX_PACKAGES_FLAKE_ATTRS,
+    attrs = FLAKE_ATTRS | _NIX_PACKAGES_FLAKE_ATTRS | {
+        "enable_bazel_remote_cache": attr.bool(
+            default = False,
+            doc = "Allows a Bazel remote to cache Nix artifacts. Not yet " +
+                  "implemented. Requires Bazel 8.8+",
+        ),
+    },
     doc = "Declares a flake",
 )
 
@@ -321,6 +332,9 @@ _package = tag_class(
         "repository of the flake, e.g. `@<flake>//<name>`"
     ),
 )
+
+_PACKAGE_BUILD_CLOSURE_INDEX_REPO = "skyflake_package_build_closure_index"
+_PACKAGE_BUILD_CLOSURE_REPO_PREFIX = "skyflake_package_build_closure__"
 
 def _claim_flake_repositories(repo_owners, module):
     """Checks and claims the repository names of a module's flake tags."""
@@ -448,6 +462,7 @@ def _nix_packages_impl(mctx):
     facts = {}
 
     repo_owners = {}
+    package_build_closures = []
     for module in mctx.modules:
         _claim_flake_repositories(repo_owners, module)
         packages = module.tags.package + inline_packages_of(module.tags.inline_flake)
@@ -490,6 +505,17 @@ def _nix_packages_impl(mctx):
                 repos = flake.repos,
                 targets = flake.targets,
             )
+
+            if flake.enable_bazel_remote_cache:
+                package_build_closures.append(package_build_closure_repo(
+                    name = _PACKAGE_BUILD_CLOSURE_REPO_PREFIX + name,
+                    flake = flake,
+                ))
+
+    package_build_closure_index_repo(
+        name = _PACKAGE_BUILD_CLOSURE_INDEX_REPO,
+        package_build_closures = package_build_closures,
+    )
 
     return extension_metadata(mctx, facts = facts)
 

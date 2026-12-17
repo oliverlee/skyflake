@@ -76,13 +76,19 @@ use_repo(bazel_wrapper, "skyflake_bazel_wrapper")
 nix_packages = use_extension(
     "//extensions:nix_packages.bzl",
     "nix_packages",
+)
+use_repo(nix_packages, "skyflake_package_build_closure_index")
+
+nix_packages_dev = use_extension(
+    "//extensions:nix_packages.bzl",
+    "nix_packages",
     dev_dependency = True,
 )
-nix_packages.flake(
+nix_packages_dev.flake(
     name = "nixpkgs",
     flake_file = "//tools:nix/flake.nix",
 )
-nix_packages.package(
+nix_packages_dev.package(
     name = "cachix",
     build_file_content = """\
 load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
@@ -98,17 +104,17 @@ native_binary(
     outputs = ["bin"],
     repo_name = "cachix",
 )
-nix_packages.package(
+nix_packages_dev.package(
     name = "diffutils",
     binaries = ["diff"],
     flake = "nixpkgs",
 )
-nix_packages.package(
+nix_packages_dev.package(
     name = "nixfmt-tree",
     binaries = ["treefmt"],
     flake = "nixpkgs",
 )
-use_repo(nix_packages, "cachix", "nixpkgs")
+use_repo(nix_packages_dev, "cachix", "nixpkgs")
 
 bazel_wrapper_dev = use_extension(
     "//extensions:bazel_wrapper.bzl",
