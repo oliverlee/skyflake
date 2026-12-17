@@ -79,6 +79,12 @@ nix_packages = use_extension(
 )
 use_repo(nix_packages, "skyflake_package_build_closure_index")
 
+nix_nars = use_extension(
+    "//private/remote_cache:nix_nars.bzl",
+    "nix_nars",
+)
+use_repo(nix_nars, "skyflake_nar_index")
+
 nix_packages_dev = use_extension(
     "//extensions:nix_packages.bzl",
     "nix_packages",

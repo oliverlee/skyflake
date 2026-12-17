@@ -1,0 +1,65 @@
+{
+  "flakes": {
+    "@@skyflake++nix_packages+skyflake_package_build_closure__test//:build_info.json": {
+      "build_timeout": 1234,
+      "flake_file": "@@//:flake/flake.nix",
+      "hash": "sha256-ezRdOPVLY7UMsVvN8goqhaIR/zEpFGqy/dOxC52xX/c=",
+      "nix_config": {
+        "max-jobs": "2"
+      },
+      "packages": [
+        "tool"
+      ]
+    },
+    "@@skyflake++nix_packages+skyflake_package_build_closure__test_library//:build_info.json": {
+      "build_timeout": 600,
+      "flake_file": "@@//:flake/flake.nix",
+      "hash": "sha256-ezRdOPVLY7UMsVvN8goqhaIR/zEpFGqy/dOxC52xX/c=",
+      "nix_config": {
+        "max-jobs": "4"
+      },
+      "packages": [
+        "library"
+      ]
+    }
+  },
+  "store_paths": {
+    "/nix/store/02xmn5s97ck3b89m59q7x3hgasc1jq0b-skyflake-tool": [
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test//:build_info.json"
+    ],
+    "/nix/store/3z5c0dbw7c3kycj8jgzfy8wlwhi35g8z-skyflake-generator": [
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test//:build_info.json",
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test_library//:build_info.json"
+    ],
+    "/nix/store/6ykd97pjq3rdk2s9pi12wvwycbza0z7q-skyflake-tool": [
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test//:build_info.json"
+    ],
+    "/nix/store/8f073p7628jcm22ibrjch1xr3sj1dp09-skyflake-tool": [
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test//:build_info.json"
+    ],
+    "/nix/store/8ys986znfplg4nr7y8gphx3mnxcja63h-skyflake-generator": [
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test//:build_info.json",
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test_library//:build_info.json"
+    ],
+    "/nix/store/92phafwlxnszzngxdzpwzynvgkpbfz7s-skyflake-library": [
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test//:build_info.json",
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test_library//:build_info.json"
+    ],
+    "/nix/store/br99g6ffcb25r49n5aydgzrgpcccf4q1-skyflake-generator": [
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test//:build_info.json",
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test_library//:build_info.json"
+    ],
+    "/nix/store/cg3g0gwm8fcjly14b4c5rj6rfvapk0qf-skyflake-library": [
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test//:build_info.json",
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test_library//:build_info.json"
+    ],
+    "/nix/store/qpyr9izj33dafyfaih9sn22lpr2kzqfv-skyflake-library": [
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test//:build_info.json",
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test_library//:build_info.json"
+    ],
+    "/nix/store/ryzlf6c3l0hi380h6wpja2s3yk1c6b64-source.txt": [
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test//:build_info.json",
+      "@@skyflake++nix_packages+skyflake_package_build_closure__test_library//:build_info.json"
+    ]
+  }
+}
