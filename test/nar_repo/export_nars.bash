@@ -6,42 +6,8 @@
 
 set -euo pipefail
 
-mkdir -p nar_repo_test/flake
-cp "$EXECUTION_ROOT/$WORKSPACE_BAZELRC" nar_repo_test/.bazelrc
-cp "$EXECUTION_ROOT/$FLAKE" nar_repo_test/flake/flake.nix
-echo "$NAME $(date +%s)" > nar_repo_test/flake/salt
-touch nar_repo_test/BUILD.bazel
-cd nar_repo_test
-
-# e.g. `store_path_hash /nix/store/abc-tool` prints `abc`
-store_path_hash() {
-  local name="${1##*/}"
-  printf %s "${name%%-*}"
-}
-
-# The tool contains the library's store path. Nix will only let cleanup
-# delete the library after it has deleted the tool.
-packages=(tool library)
-system="$(nix eval --impure --raw --expr builtins.currentSystem)"
-declare -A store_paths
-repos=()
-for package in "${packages[@]}"; do
-  store_paths[$package]="$(nix eval --raw "path:$PWD/flake#packages.$system.$package.outPath")"
-  repos+=("\"skyflake_nar__$(store_path_hash "${store_paths[$package]}")\"")
-done
-
-module="$(< "$EXECUTION_ROOT/$MODULE")"
-printf '%s\n' "${module//\{NAR_REPOS\}/$(IFS=,; echo "${repos[*]}")}" > MODULE.bazel
-
-delete_packages() {
-  local package
-  for package in "${packages[@]}"; do
-    if nix path-info "${store_paths[$package]}" > /dev/null 2>&1; then
-      nix store delete "${store_paths[$package]}"
-    fi
-  done
-}
-trap delete_packages EXIT
+fixture_inputs="$EXECUTION_ROOT"
+source "$fixture_inputs/$SETUP"
 
 nix build --no-link "path:$PWD/flake#packages.$system.tool"
 # https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-key-generate-secret

@@ -1,6 +1,14 @@
 load("@bazel_binaries//:defs.bzl", "bazel_binaries")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//test:bazel_integration_test.bzl", "bazel_integration_test")
 load("//tools/nested_bazel:nested_bazel_action.bzl", "nested_bazel_action")
+
+_FIXTURE_FILES = [
+    ".bazelrc",
+    "MODULE.bazel.tpl",
+    "flake/flake.nix",
+    "setup.bash",
+]
 
 _VERSIONS = [
     "pinned",
@@ -14,14 +22,11 @@ _VERSIONS = [
         bazel_binary = bazel_binaries.label(
             bazel_binaries.versions.current if version == "pinned" else version,
         ),
-        data = [
-            ".bazelrc",
-            "MODULE.bazel.tpl",
-            "flake/flake.nix",
-        ],
+        data = _FIXTURE_FILES,
         env = {
             "FLAKE": "$(execpath flake/flake.nix)",
             "MODULE": "$(execpath MODULE.bazel.tpl)",
+            "SETUP": "$(execpath setup.bash)",
             "WORKSPACE_BAZELRC": "$(execpath .bazelrc)",
         },
         output_directory = True,
@@ -44,6 +49,24 @@ _VERSIONS = [
         ],
         env_inherit = ["PATH"],
         tags = ["no-remote-exec"],
+    )
+    for version in _VERSIONS
+]
+
+[
+    bazel_integration_test(
+        name = "nar_repo_realise_missing_store_path_" + version,
+        bazel_binary = bazel_binaries.label(
+            bazel_binaries.versions.current if version == "pinned" else version,
+        ),
+        data = _FIXTURE_FILES,
+        env = {
+            "FLAKE": "$(rlocationpath flake/flake.nix)",
+            "MODULE": "$(rlocationpath MODULE.bazel.tpl)",
+            "SETUP": "$(rlocationpath setup.bash)",
+            "WORKSPACE_BAZELRC": "$(rlocationpath .bazelrc)",
+        },
+        runner = "realise_missing_store_path.bash",
     )
     for version in _VERSIONS
 ]

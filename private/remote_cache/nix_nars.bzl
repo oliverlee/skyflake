@@ -27,6 +27,8 @@ Packages whose build closures contain the same store path share a single
 `skyflake_nar__<store-path-hash>` repository. Bazel fetches that repository
 when it needs the path's Nix archive (NAR) or its metadata. Fetching it runs
 the `nar_repo` rule, which writes the NAR and its .narinfo file.
+If the store path is missing locally, the rule reads the index to find
+the flakes that can build it.
 
 In `@skyflake_nar_index//:build_info.json`, `store_paths[path]` lists the
 `build_info.json` labels of the flakes whose package build closures contain
@@ -47,6 +49,7 @@ load(
 
 _NAR_REPO_PREFIX = "skyflake_nar__"
 _NAR_INDEX_REPO = "skyflake_nar_index"
+_NAR_INDEX = "@{repo}//:{file}".format(repo = _NAR_INDEX_REPO, file = BUILD_INFO_JSON)
 
 _PACKAGE_BUILD_CLOSURE_INDEX = Label("@{}//:{}".format(
     PACKAGE_BUILD_CLOSURE_INDEX_REPO,
@@ -118,6 +121,7 @@ def _nix_nars_impl(mctx):
     for store_path in sorted(paths):
         nar_repo(
             name = _NAR_REPO_PREFIX + store_path_hash(store_path),
+            index = _NAR_INDEX,
             store_path = store_path,
         )
     return mctx.extension_metadata(reproducible = True)
