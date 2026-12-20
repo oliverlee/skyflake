@@ -15,7 +15,8 @@ store_path_hash() {
 }
 
 # Nix only lets cleanup delete a path after deleting its referrers.
-packages=(tool library)
+runtime_packages=(tool library data)
+packages=("${runtime_packages[@]}" generator)
 system="$(nix eval --impure --raw --expr builtins.currentSystem)"
 declare -A store_paths
 repos=()

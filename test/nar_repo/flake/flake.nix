@@ -34,14 +34,20 @@
           name = system;
           value =
             let
-              library = mkPackage system "skyflake-nar-library" "printf %s \"$salt\" > $out" { };
+              data = mkPackage system "skyflake-nar-data" "printf %s \"$salt\" > $out" { };
+              library = mkPackage system "skyflake-nar-library" "printf %s \"$data\" > $out" {
+                inherit data;
+              };
+              # The generator writes the library's path into the tool. Only the
+              # build needs the generator, so its path must be absent at runtime.
+              generator = mkPackage system "skyflake-nar-generator" ''
+                echo 'printf %s "$library" > "$out"' > "$out"
+              '' { };
             in
             {
-              inherit library;
-              # The tool's output contains the library's store path, so the
-              # tool's NAR refers to a store path outside its repository.
-              tool = mkPackage system "skyflake-nar-tool" "printf %s \"$library\" > $out" {
-                inherit library;
+              inherit data generator library;
+              tool = mkPackage system "skyflake-nar-tool" ". \"$generator\"" {
+                inherit generator library;
               };
             };
         }) systems
