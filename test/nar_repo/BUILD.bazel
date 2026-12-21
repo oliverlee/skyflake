@@ -55,7 +55,10 @@ _VERSIONS = [
 
 [
     bazel_integration_test(
-        name = "nar_repo_realise_missing_store_path_" + version,
+        name = "nar_repo_{runner}_{version}".format(
+            runner = runner,
+            version = version,
+        ),
         bazel_binary = bazel_binaries.label(
             bazel_binaries.versions.current if version == "pinned" else version,
         ),
@@ -66,7 +69,11 @@ _VERSIONS = [
             "SETUP": "$(rlocationpath setup.bash)",
             "WORKSPACE_BAZELRC": "$(rlocationpath .bazelrc)",
         },
-        runner = "realise_missing_store_path.bash",
+        runner = runner + ".bash",
     )
+    for runner in [
+        "realise_missing_store_path",
+        "resolve_indexed_nar",
+    ]
     for version in _VERSIONS
 ]
