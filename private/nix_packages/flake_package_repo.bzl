@@ -1,7 +1,9 @@
 """Repository rule that fetches or builds the outputs of a package of a flake."""
 
-load("//private/flake:nix_command.bzl", "last_line", "nix", "nix_build", "require_cache_fetch")
+load("//private/flake:nix_command.bzl", "last_line", "nix", "nix_build", "nix_config_options", "require_cache_fetch")
+load("//private/flake:nix_store_command.bzl", "nix_store_missing_paths")
 load("//private/flake:repo_attrs.bzl", "PACKAGE_BUILD_REPO_ATTRS")
+load("//private/flake:store_path.bzl", "store_path_hash")
 load(":package.bzl", "package_build_file_content", "package_fetch_paths")
 
 visibility(["//extensions"])
@@ -63,13 +65,34 @@ def _store_paths(rctx, flake_path):
         return struct(store_paths = {}, reason = last_line(result.stderr))
     return struct(store_paths = json.decode(result.stdout), reason = None)
 
+def _fetch_error(command, result, *, timeout):
+    """Returns a nonempty reason for a failed Nix command
+
+    The caller uses the reason to decide whether to try a build.
+
+    Args:
+      command: Name of the command that failed.
+      result: The failed command's execution result.
+      timeout: Configured fetch timeout in seconds.
+
+    Returns:
+      The last line of stderr, or the command, exit code and configured
+      timeout if stderr is empty.
+    """
+    message = "'{command}' exited with code {code} (fetch timeout {timeout} s)"
+    return last_line(result.stderr) or message.format(
+        command = command,
+        code = result.return_code,
+        timeout = timeout,
+    )
+
 def _fetch(rctx, *, store_path, out_link, verbose):
-    """Fetches a store path from a binary cache.
+    """Links a store path, fetching it from a Nix binary cache if needed
 
     Args:
       rctx: The repository context.
-      store_path: The store path.
-      out_link: Path of the out link to create in the repository.
+      store_path: The recorded store path of one package output.
+      out_link: Path of the link that keeps the output alive in the Nix store.
       verbose: Whether to print the output of `nix build`.
 
     Returns:
@@ -83,12 +106,7 @@ def _fetch(rctx, *, store_path, out_link, verbose):
         out_link = out_link,
     )
     if fetched.return_code != 0:
-        # The stderr may be empty, e.g. after a timeout. An empty reason would
-        # skip the build.
-        return last_line(fetched.stderr) or "'nix build' exited with code {code} (fetch timeout {timeout} s)".format(
-            code = fetched.return_code,
-            timeout = rctx.attr.fetch_timeout,
-        )
+        return _fetch_error("nix build", fetched, timeout = rctx.attr.fetch_timeout)
     if verbose:
         # buildifier: disable=print
         print("fetched '{store_path}':\n{stderr}".format(
@@ -96,6 +114,135 @@ def _fetch(rctx, *, store_path, out_link, verbose):
             stderr = fetched.stderr,
         ))
     return None
+
+_NAR_INDEX = Label("@skyflake_nar_index//:nars.txt")
+
+def _narinfo_path(rctx, *, nars, store_path):
+    """Finds a store path's .narinfo file, fetching its repository if needed
+
+    Every path in the runtime closure must have an index entry. A missing
+    entry or a failed repository fetch stops the package fetch.
+
+    Args:
+      rctx: The repository context.
+      nars: Map from store path hashes to canonical .narinfo labels.
+      store_path: The full Nix store path of the output or a runtime dependency.
+
+    Returns:
+      The path to the .narinfo file in the NAR repository.
+    """
+    hash = store_path_hash(store_path)
+    if hash not in nars:
+        message = "[SKYFLAKE INVARIANT] Store path '{path}' is missing from '{index}'."
+        fail(message.format(path = store_path, index = _NAR_INDEX))
+
+    return rctx.path(Label(nars[hash]))
+
+def _make_import_cache(rctx, *, nars, missing_paths):
+    """Creates a temporary Nix binary cache for one package output
+
+    `nix copy --from` reads from a single cache. The directory contains
+    `nix-cache-info` and symlinks to the .narinfo and NAR files in the
+    individual Bazel repositories.
+
+    Args:
+      rctx: The repository context.
+      nars: Map from store path hashes to canonical .narinfo labels.
+      missing_paths: All paths in the output's runtime closure that are
+        missing from the local Nix store.
+
+    Returns:
+      The path to the cache directory. The caller must delete it after
+      `nix copy` returns, even if the copy fails. The next output reuses
+      the same directory name.
+    """
+    cache = rctx.path("skyflake/import-cache")
+    rctx.file(
+        cache.get_child("nix-cache-info"),
+        "StoreDir: /nix/store\n",
+        executable = False,
+    )
+    archives = {}
+    for path in missing_paths:
+        narinfo = _narinfo_path(rctx, nars = nars, store_path = path)
+        fields = rctx.read(narinfo, watch = "no").splitlines()
+        url = [
+            line.removeprefix("URL: ")
+            for line in fields
+            if line.startswith("URL: ")
+        ][0]
+        rctx.symlink(narinfo, cache.get_child(narinfo.basename))
+
+        # Store paths with identical files share one NAR URL.
+        if url not in archives:
+            rctx.symlink(narinfo.dirname.get_child(url), cache.get_child(url))
+            archives[url] = None
+    return cache
+
+def _import(rctx, *, store_path, out_link, verbose):
+    """Imports an output and its missing runtime dependencies from Bazel
+
+    Args:
+      rctx: The repository context.
+      store_path: The recorded store path that Nix couldn't fetch.
+      out_link: Path of the link that keeps the output alive in the Nix store.
+      verbose: Whether to print the output of the final `nix build`.
+
+    Returns:
+      `None` once Nix has linked the output, or a reason to try building
+      from the flake if a Nix command fails. A missing index entry or a
+      failed Bazel repository fetch stops the rule before it can try a build.
+    """
+    index = rctx.read(_NAR_INDEX, watch = "no")
+    nars = dict([line.split(" ", 1) for line in index.splitlines()])
+    repo = _narinfo_path(rctx, nars = nars, store_path = store_path).dirname
+    closure = rctx.read(repo.get_child("runtime_closure.txt"), watch = "no")
+    options = nix_config_options(rctx.attr.nix_config)
+    missing_paths, error = nix_store_missing_paths(
+        rctx,
+        store_paths = closure.splitlines(),
+        options = options,
+        timeout = rctx.attr.fetch_timeout,
+    )
+    if error != None:
+        return _fetch_error(
+            "nix-store --check-validity --print-invalid",
+            error,
+            timeout = rctx.attr.fetch_timeout,
+        )
+
+    # On a cache miss, fetching the output's NAR repository can build the
+    # output and leave its entire runtime closure in the local store.
+    if missing_paths:
+        cache = _make_import_cache(
+            rctx,
+            nars = nars,
+            missing_paths = missing_paths,
+        )
+
+        # A recursive copy would look up even locally valid dependencies in
+        # the temporary cache. Give Nix all missing paths at once so it can
+        # order them by their references. stdin avoids the command-line limit.
+        paths_file = cache.get_child("missing-paths.txt")
+        rctx.file(
+            paths_file,
+            "\n".join(missing_paths) + "\n",
+            executable = False,
+        )
+        copied = nix(
+            rctx,
+            ["copy"] + options +
+            ["--from", "file://" + str(cache), "--no-check-sigs", "--no-recursive", "--stdin"],
+            stdin = paths_file,
+            timeout = rctx.attr.fetch_timeout,
+        )
+        rctx.delete(cache)
+        if copied.return_code != 0:
+            return _fetch_error("nix copy", copied, timeout = rctx.attr.fetch_timeout)
+
+    # `nix copy` leaves the output in the store without a garbage collection
+    # root. `nix build --out-link` registers the link as a root.
+    return _fetch(rctx, store_path = store_path, out_link = out_link, verbose = verbose)
 
 def _build(rctx, *, flake_path, attribute, reason, verbose):
     """Builds an output of the package from the flake.
@@ -128,6 +275,12 @@ def _build(rctx, *, flake_path, attribute, reason, verbose):
             stderr = built.stderr,
         ))
     if built.return_code != 0:
+        if verbose:
+            # buildifier: disable=print
+            print("could not fetch '{attribute}': {reason}".format(
+                attribute = attribute,
+                reason = reason,
+            ))
         fail("failed to build '{attribute}' (build timeout {timeout} s):\n{stderr}".format(
             attribute = attribute,
             timeout = rctx.attr.build_timeout,
@@ -177,6 +330,13 @@ def _flake_package_impl(rctx):
                 out_link = out_link,
                 verbose = verbose,
             )
+            if reason and rctx.attr.bazel_remote_cache == "skip_signature_check":
+                reason = _import(
+                    rctx,
+                    store_path = recorded.store_paths[output],
+                    out_link = out_link,
+                    verbose = verbose,
+                )
         else:
             fail((
                 "package '{package}' has no output '{output}'. Remove it from " +
@@ -211,6 +371,7 @@ def _flake_package_impl(rctx):
 _flake_package_repo = repository_rule(
     implementation = _flake_package_impl,
     attrs = PACKAGE_BUILD_REPO_ATTRS | {
+        "bazel_remote_cache": attr.string(default = "off"),
         "build_file_content": attr.string(mandatory = True),
         "manifest": attr.string(
             mandatory = True,
@@ -219,7 +380,7 @@ _flake_package_repo = repository_rule(
         ),
         "fetch_timeout": attr.int(
             mandatory = True,
-            doc = "Timeout in seconds of `nix build` of a store path",
+            doc = "Timeout in seconds per Nix command when fetching an output",
         ),
         "flake_file": attr.label(
             doc = "`flake.nix` of a `flake` tag. Set either " +
@@ -262,6 +423,7 @@ def flake_package_repo(*, name, flake, package):
 
     _flake_package_repo(
         name = name,
+        bazel_remote_cache = flake.bazel_remote_cache,
         build_file_content = package_build_file_content(package),
         build_timeout = flake.tag.build_timeout,
         manifest = json.encode(package_fetch_paths(flake.manifest, flake_package_name)),

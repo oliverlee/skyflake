@@ -1,7 +1,7 @@
 """Declares a NAR index and one archive repository per distinct store path
 
 ```
-nix_packages extension (one closure repo per flake that sets bazel_remote_cache)
+nix_packages extension (one closure repo per cache-enabled flake)
 │
 ├─ @skyflake_package_build_closure__<flake>        (one per such flake)
 │    store_paths.txt   every store path in the flake's package build closures
@@ -64,11 +64,10 @@ The index serializes labels resolved by Bazel, without reading archive files
 or fetching archive repositories. The existing `use_repo` in Skyflake's
 MODULE.bazel makes the fixed index name available to Skyflake's rule code.
 
-Package import is not implemented yet. The intended lookup is:
+If Nix can't fetch `/nix/store/ccc-tool`, the package repository imports it
+in these steps.
 
 ```
-Planned import of /nix/store/ccc-tool after the normal Nix fetch fails:
-
 @skyflake_nar_index//:nars.txt
   look up ccc
     │
@@ -82,28 +81,46 @@ Planned import of /nix/store/ccc-tool after the normal Nix fetch fails:
     /nix/store/ccc-tool
     │
     ▼
-Check which closure paths are missing from the local Nix store.
-For example, if data is local but library and tool are missing:
+Keep only paths missing from the local Nix store.
+Here data is local, leaving the library and the tool.
+If all paths are local, skip straight to linking the output.
+    │
+    ├──────────────────────────────┐
+    │ Today                        │ Planned follow-up
+    │                              ▼
+    │                Fetch available runtime dependencies
+    │                from configured Nix substituters.
+    │                              │
+    │                              ▼
+    │                Recheck which paths are missing locally.
+    │                              │
+    ├◄─────────────────────────────┘
     │
     ▼
-Use nars.txt to locate the missing paths' archive repositories:
+Use nars.txt to find the NAR repositories for the missing paths.
   bbb -> @skyflake_nar__bbb        library's .narinfo and NAR
   ccc -> @skyflake_nar__ccc        tool's .narinfo and NAR
     │
     ▼
-Assemble those files into a temporary file:// cache.
-Let Nix import the tool. Every path missing locally must be in this cache.
+Link the files into a temporary file:// cache.
+    │
+    ▼
+Pass the missing paths to `nix copy --no-recursive --stdin`.
+Nix imports the library before the tool and reuses the local data.
+    │
+    ▼
+Link the tool with `nix build --out-link` to keep it in the store.
 ```
 
 Repository names above are abbreviated. `nars.txt` supplies their full
-canonical labels. The label index supplies this lookup; the package rule
-still uses its existing fetch and build fallback.
+canonical labels.
 
 `nix_packages` declares the package build closure repositories. A separate
 extension reads them because an extension can't read its own repositories.
 """
 
-load(":nar_repo.bzl", "nar_repo", "store_path_hash")
+load("//private/flake:store_path.bzl", "store_path_hash")
+load(":nar_repo.bzl", "nar_repo")
 load(
     ":package_build_closure_repo.bzl",
     "BUILD_INFO_JSON",

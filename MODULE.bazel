@@ -95,6 +95,11 @@ nix_packages_dev.flake(
     flake_file = "//tools:nix/flake.nix",
 )
 nix_packages_dev.package(
+    name = "bazel-remote",
+    binaries = ["bazel-remote"],
+    flake = "nixpkgs",
+)
+nix_packages_dev.package(
     name = "cachix",
     build_file_content = """\
 load("@bazel_skylib//rules:native_binary.bzl", "native_binary")

@@ -654,10 +654,13 @@
       }
     },
     "//extensions:nix_packages.bzl%nix_packages": {
-      "sha256-uR8zfYFKJt+z3HXjtixgrbim2C9mOJKqyZghmicM6Zo=": {
-        "hash": "sha256-uR8zfYFKJt+z3HXjtixgrbim2C9mOJKqyZghmicM6Zo=",
+      "sha256-TS4CeIrUPEqq6D28Jz9xyr8eLR/DBgnPj7EfH1kKeOI=": {
+        "hash": "sha256-TS4CeIrUPEqq6D28Jz9xyr8eLR/DBgnPj7EfH1kKeOI=",
         "store_paths": {
           "aarch64-darwin": {
+            "bazel-remote": {
+              "out": "/nix/store/5lxzfw3d797n81f28g5vz903qvym4gnl-bazel-remote-2.6.1"
+            },
             "cachix": {
               "bin": "/nix/store/781c78d7d9izirpy1hmvdji244dpkjy2-cachix-1.11.1-bin",
               "out": "/nix/store/6q2b2yg0g3xl946ydlx5k0l2y852hrd0-cachix-1.11.1"
@@ -671,6 +674,9 @@
             }
           },
           "aarch64-linux": {
+            "bazel-remote": {
+              "out": "/nix/store/lh8vry4ifd9a611yqj18w1p91wd9gyjs-bazel-remote-2.6.1"
+            },
             "cachix": {
               "bin": "/nix/store/pa66g2dwkcr397zdqifqix28l8cwqzw3-cachix-1.11.1-bin",
               "out": "/nix/store/3aib4sm152h50zsvxrm81win8ql2d519-cachix-1.11.1"
@@ -684,6 +690,9 @@
             }
           },
           "x86_64-linux": {
+            "bazel-remote": {
+              "out": "/nix/store/phx55zy3yjfcyx4j2hgflm8k8jm0r1yp-bazel-remote-2.6.1"
+            },
             "cachix": {
               "bin": "/nix/store/prq37azzifs7vrrgnpyx1psdjhh5h15r-cachix-1.11.1-bin",
               "out": "/nix/store/szzj1rshh57ivfc5xa4nvxn7wxxrjmwv-cachix-1.11.1"

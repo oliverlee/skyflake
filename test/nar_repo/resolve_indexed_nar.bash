@@ -6,15 +6,10 @@ fixture_inputs="$RUNFILES_DIR"
 source "$fixture_inputs/$SETUP"
 
 tool="${store_paths[tool]}"
-hash="$(store_path_hash "$tool")"
 output_base="$("$BIT_BAZEL_BINARY" info output_base)"
 index="$output_base/$("$BIT_BAZEL_BINARY" cquery --lockfile_mode=off \
   --output=files @skyflake_nar_index//:nars.txt)"
-label="$(sed -n "s/^$hash //p" "$index")"
-if [[ "$label" != @@* ]]; then
-  echo "expected a canonical NAR label for $tool in $index" >&2
-  exit 1
-fi
+label="$(indexed_nar_label "$index" "$tool")"
 
 # Checks that none of this run's indexed NAR repositories have been fetched.
 # If $1 is a .narinfo label, skips the check for that label's repository.
@@ -25,9 +20,8 @@ check_unfetched_nars() {
     if [[ "$indexed_label" == "${1:-}" ]]; then
       continue
     fi
-    repository="${indexed_label#@@}"
-    repository="${repository%%//*}"
-    if [[ -d "$output_base/external/$repository" ]]; then
+    repository="$(nar_repo_directory "$output_base" "$indexed_label")"
+    if [[ -d "$repository" ]]; then
       echo "unexpected NAR repository fetch: $indexed_label" >&2
       exit 1
     fi

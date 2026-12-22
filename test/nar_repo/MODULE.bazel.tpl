@@ -12,9 +12,13 @@ nix_packages.flake(
 )
 nix_packages.package(
     name = "tool",
-    binaries = ["tool"],
+    build_file_content = 'exports_files(["result"])',
     flake = "test",
+    outputs = ["result"],
+    targets = ["result"],
 )
 
 nix_nars = use_extension("@skyflake//private/remote_cache:nix_nars.bzl", "nix_nars")
 use_repo(nix_nars, "skyflake_nar_index", {NAR_REPOS})
+
+use_repo(nix_packages, "test__tool")
