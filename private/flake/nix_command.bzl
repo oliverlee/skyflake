@@ -11,6 +11,28 @@ visibility([
 EVAL_TIMEOUT_SECONDS = 10 * 60
 METADATA_TIMEOUT_SECONDS = 10 * 60
 
+def execute(ctx, command, *, timeout, stdin = None):
+    """Runs a command, optionally with a file as standard input
+
+    Args:
+      ctx: A module or repository context.
+      command: The command and its arguments.
+      timeout: Timeout in seconds.
+      stdin: File to read as standard input, or `None` for no input.
+
+    Returns:
+      The result of `ctx.execute`.
+    """
+    if stdin != None:
+        # ctx.execute has no stdin parameter. Bash takes the file as $0 and
+        # passes the remaining arguments to the command without interpreting
+        # them.
+        bash = ctx.which("bash")
+        if not bash:
+            fail("'bash' not found on the PATH")
+        command = [bash, "-c", 'exec "$@" < "$0"', stdin] + command
+    return ctx.execute(command, timeout = timeout)
+
 def nix(ctx, args, *, timeout = 600, stdin = None):
     """Runs `nix`.
 
@@ -28,14 +50,7 @@ def nix(ctx, args, *, timeout = 600, stdin = None):
         fail("'nix' not found on the PATH. See https://nixos.org/download/")
 
     command = [nix_bin, "--extra-experimental-features", "nix-command flakes"] + args
-    if stdin != None:
-        # ctx.execute has no stdin parameter. Bash takes the file as $0 and
-        # passes the remaining arguments to Nix without interpreting them.
-        bash = ctx.which("bash")
-        if not bash:
-            fail("'bash' not found on the PATH")
-        command = [bash, "-c", 'exec "$@" < "$0"', stdin] + command
-    return ctx.execute(command, timeout = timeout)
+    return execute(ctx, command, timeout = timeout, stdin = stdin)
 
 def nix_config_options(nix_config):
     """Returns the arguments of `nix` that set Nix settings.
