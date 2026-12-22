@@ -75,7 +75,9 @@ _VERSIONS = [
     )
     for runner in [
         "build_after_import_failure",
+        "import_after_failed_substitution",
         "import_from_remote_cache",
+        "import_from_substituter_and_bazel",
         "import_runtime_closure",
         "link_output_after_nar_build",
         "realise_missing_store_path",

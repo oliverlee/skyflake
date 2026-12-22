@@ -94,3 +94,16 @@ delete_packages_and_derivers_from_store() {
   done
   nix store delete "${paths[@]}" "${derivers[@]}"
 }
+
+# Querying a .narinfo directly would fetch the repository under test.
+nar_repo_fetched() {
+  local store_path="$1" output_base nar_index label
+  # A lookup failure must fail the test even in an `if` condition.
+  output_base="$("$BIT_BAZEL_BINARY" info output_base)" || exit 1
+  nar_index="$output_base/$("$BIT_BAZEL_BINARY" cquery \
+    "${import_test_options[@]}" \
+    --output=files \
+    @skyflake_nar_index//:nars.txt)" || exit 1
+  label="$(indexed_nar_label "$nar_index" "$store_path")" || exit 1
+  [[ -d "$(nar_repo_directory "$output_base" "$label")" ]]
+}
