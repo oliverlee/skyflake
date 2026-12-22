@@ -82,4 +82,8 @@ def _git_archive_impl(rctx):
 
 git_archive = repository_rule(
     implementation = _git_archive_impl,
+    # Skips the marker check, which fails in Bazel < 9.3.0 when a directory
+    # watched with 'readdir' no longer exists:
+    # https://github.com/bazelbuild/bazel/issues/30883
+    local = True,
 )
