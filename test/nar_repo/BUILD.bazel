@@ -73,6 +73,7 @@ _VERSIONS = [
     )
     for runner in [
         "realise_missing_store_path",
+        "realise_requires_cache_fetch",
         "resolve_indexed_nar",
     ]
     for version in _VERSIONS

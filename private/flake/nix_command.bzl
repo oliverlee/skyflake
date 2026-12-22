@@ -45,6 +45,23 @@ def nix_config_options(nix_config):
         options.extend(["--option", name, value])
     return options
 
+def require_cache_fetch(rctx):
+    """Returns whether `SKYFLAKE_REQUIRE_CACHE_FETCH` has a nonempty value
+
+    Pass the result as `no_build` to `nix_build`. Nix can still reuse local
+    store paths and fetch missing paths from a binary cache.
+
+    Args:
+      rctx: The repository context.
+
+    Returns:
+      `True` if the variable is set to a nonempty value.
+    """
+
+    # Bazel doesn't record a variable read from `rctx.os.environ` as an input
+    # of the repository, unlike `rctx.getenv`.
+    return bool(rctx.os.environ.get("SKYFLAKE_REQUIRE_CACHE_FETCH"))
+
 def nix_build(rctx, *, installable, nix_config, timeout, out_link = None, no_build = False):
     """Runs [`nix build`](https://nix.dev/manual/nix/latest/command-ref/new-cli/nix3-build).
 
@@ -57,21 +74,22 @@ def nix_build(rctx, *, installable, nix_config, timeout, out_link = None, no_bui
       out_link: Prefix for the symlinks to the build results, as for `nix
         build --out-link`. A symlink keeps Nix from garbage collecting the
         output. If `None`, creates no symlinks.
-      no_build: Whether to fail instead of building a derivation. Nix still
-        substitutes store paths from a binary cache.
+      no_build: Whether to fail instead of building a derivation, locally or
+        on a remote builder. Nix still substitutes store paths from a binary
+        cache.
 
     Returns:
       The result of `rctx.execute`.
     """
 
-    # `--max-jobs 0` comes after the Nix settings, so that it overrides a
-    # `max-jobs` setting.
+    # `--max-jobs 0` and `--builders ""` come after the Nix settings, so that
+    # they override the `max-jobs` and `builders` settings.
     return nix(
         rctx,
         ["build"] +
         (["--out-link", out_link] if out_link else ["--no-link"]) +
         nix_config_options(nix_config) +
-        (["--max-jobs", "0"] if no_build else []) +
+        (["--max-jobs", "0", "--builders", ""] if no_build else []) +
         [installable],
         timeout = timeout,
     )

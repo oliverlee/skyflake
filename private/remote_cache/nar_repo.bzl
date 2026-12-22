@@ -19,7 +19,7 @@ write the program's archive into an empty repository. The .narinfo file
 preserves the signatures and content address recorded in the local store.
 """
 
-load("//private/flake:nix_command.bzl", "nix", "nix_build")
+load("//private/flake:nix_command.bzl", "nix", "nix_build", "require_cache_fetch")
 load("//private/flake:nix_store_command.bzl", "nix_store_dump", "nix_store_is_valid", "nix_store_query")
 load(":package_build_closure.bzl", "evaluate_packages")
 
@@ -36,12 +36,13 @@ def store_path_hash(store_path):
     """
     return store_path.rpartition("/")[2].partition("-")[0]
 
-def _try_derivers(rctx, store_path, config, *, exclude = ()):
+def _try_derivers(rctx, store_path, config, *, no_build, exclude = ()):
     """Runs `nix build` on known derivers until the requested path is valid
 
     Each deriver is a local .drv file that lists `store_path` as an output.
-    Skip the .drv paths in `exclude`. Return None on success. On failure,
-    return a dict mapping each attempted .drv path to its build error.
+    Skip the .drv paths in `exclude`. With `no_build`, Nix only substitutes
+    the outputs. Return None on success. On failure, return a dict mapping
+    each attempted .drv path to its build error.
     """
     failures = {}
     for deriver in nix_store_query(rctx, "--valid-derivers", [store_path]):
@@ -52,15 +53,16 @@ def _try_derivers(rctx, store_path, config, *, exclude = ()):
             installable = deriver + "^*",
             nix_config = config["nix_config"],
             timeout = config["build_timeout"],
+            no_build = no_build,
         )
         if built.return_code == 0 and nix_store_is_valid(rctx, store_path):
             return None
         failures[deriver] = built.stderr or "build did not produce the store path"
     return failures
 
-def _try_realise_with_config(rctx, store_path, config):
+def _try_realise_with_config(rctx, store_path, config, *, no_build):
     """Restores the path with one flake, returning None or a diagnostic"""
-    failures = _try_derivers(rctx, store_path, config)
+    failures = _try_derivers(rctx, store_path, config, no_build = no_build)
     if failures == None:
         return None
 
@@ -74,7 +76,13 @@ def _try_realise_with_config(rctx, store_path, config):
     if result.return_code == 0:
         if nix_store_is_valid(rctx, store_path):
             return None
-        new_failures = _try_derivers(rctx, store_path, config, exclude = failures)
+        new_failures = _try_derivers(
+            rctx,
+            store_path,
+            config,
+            no_build = no_build,
+            exclude = failures,
+        )
         if new_failures == None:
             return None
         failures.update(new_failures)
@@ -84,16 +92,20 @@ def _try_realise_with_config(rctx, store_path, config):
         errors.append(result.stderr)
     return "\n".join(errors or ["no valid deriver"])
 
-def _realise(rctx, store_path, configs):
+def _realise(rctx, store_path, configs, *, no_build):
     """Tries the indexed flakes in order until the store path is valid"""
     errors = []
     for config in configs:
-        error = _try_realise_with_config(rctx, store_path, config)
+        error = _try_realise_with_config(rctx, store_path, config, no_build = no_build)
         if error == None:
             return
         errors.append(config["flake_file"] + ": " + error)
-    fail("could not realise '{store_path}'; tried all applicable flakes:\n{errors}".format(
-        store_path = store_path,
+    if no_build:
+        problem = "unable to find '{}' in a binary cache".format(store_path)
+    else:
+        problem = "could not realise '{}'".format(store_path)
+    fail("{problem}; tried all applicable flakes:\n{errors}".format(
+        problem = problem,
         errors = "\n".join(errors),
     ))
 
@@ -164,7 +176,7 @@ def _impl(rctx):
         if not labels:
             fail("store path '{}' is missing from the NAR index".format(store_path))
         configs = [index["flakes"][label] for label in labels]
-        _realise(rctx, store_path, configs)
+        _realise(rctx, store_path, configs, no_build = require_cache_fetch(rctx))
 
     files = _write_nar_and_narinfo(rctx, store_path)
     closure = nix_store_query(rctx, "--requisites", [store_path])

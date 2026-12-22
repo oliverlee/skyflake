@@ -4,14 +4,15 @@
 # test named '$TEST'. With 'SKYFLAKE_VERBOSE', `flake_package` prints whether it
 # fetches or builds the output. If '$EXPECT' is `fetch`, the test copies the
 # package to a local binary cache first. If '$REQUIRE_CACHE_FETCH' is set, a
-# build fails instead of building the package. If '$NEEDS_LOCKFILE' is set,
-# `bazel mod deps` records the store paths in the lockfile first.
+# build fails instead of building the package, and Nix must not try a remote
+# builder either. If '$NEEDS_LOCKFILE' is set, `bazel mod deps` records the
+# store paths in the lockfile first.
 
 set -euo pipefail
 
-# The Nix daemon ignores substituters from a user it doesn't trust.
-# Some versions of Nix print `"trusted":1`.
-if [[ "$EXPECT" == fetch ]]; then
+# The Nix daemon ignores substituters and remote builders from a user it
+# doesn't trust. Some versions of Nix print `"trusted":1`.
+if [[ "$EXPECT" != build ]]; then
   store_info=$(nix store info --json)
   if [[ ! "$store_info" =~ \"trusted\":(true|1) ]]; then
     echo "Nix doesn't trust this user: add it to 'trusted-users' in nix.conf" >&2
@@ -71,8 +72,25 @@ else
   lockfile_mode=off
 fi
 
+# SKYFLAKE_REQUIRE_CACHE_FETCH=1 must also stop Nix from using a remote builder.
+# Configure one that doesn't exist: if Nix tried it, the SSH or DNS error would
+# name its host in the log. The `.invalid` domain fails the DNS lookup at once,
+# so the test doesn't wait for a timeout.
+if [[ -n "${REQUIRE_CACHE_FETCH:-}" ]]; then
+  export NIX_CONFIG="${NIX_CONFIG:-}
+builders = ssh://skyflake-test.invalid
+"
+fi
+
 "$BIT_BAZEL_BINARY" build \
   --lockfile_mode="$lockfile_mode" \
+  --repo_env=NIX_CONFIG \
   --repo_env=SKYFLAKE_VERBOSE=1 \
   --repo_env=SKYFLAKE_REQUIRE_CACHE_FETCH="${REQUIRE_CACHE_FETCH:-}" \
-  "@test//package:$FILE" || [[ -n "${REQUIRE_CACHE_FETCH:-}" ]]
+  "@test//package:$FILE" 2>&1 | tee build.log || [[ -n "${REQUIRE_CACHE_FETCH:-}" ]]
+# The build fails whether or not Nix tries the remote builder, so only the log
+# shows whether it did.
+if grep --quiet skyflake-test.invalid build.log; then
+  echo "Nix tried the remote builder, but SKYFLAKE_REQUIRE_CACHE_FETCH=1 should disable it" >&2
+  exit 1
+fi
