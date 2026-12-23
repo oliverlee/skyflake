@@ -196,8 +196,43 @@ or to an `inline_flake` tag, the extension evaluates the flake again. With
 `--lockfile_mode=update`, the default, Bazel saves the new store paths in the
 lockfile. With `--lockfile_mode=error`, e.g. in CI, Bazel fails instead.
 
-A repository builds its package from the flake if the store paths are stale or
-can't be fetched from a binary cache.
+By default, a package repository builds an output from the flake if its
+recorded store path is stale or Nix can't fetch it.
+
+## Remote cache
+
+Set `bazel_remote_cache = "skip_signature_check"` on a `flake` tag to import
+Nix archives (NARs) from Bazel's remote cache. This requires Bazel 8.8 or later.
+Inline flakes and floating content-addressed outputs are unsupported.
+
+Configure `--remote_cache` and add this startup option to `.bazelrc`.
+
+```bazelrc
+startup --experimental_remote_repo_contents_cache
+```
+
+This mode assumes a trusted Nix user and trusted Bazel cache writers.
+A cache writer can replace both a NAR and its metadata. Importing that
+path affects the machine's shared Nix store, including other projects and
+profiles. Nix ignores `--no-check-sigs` for untrusted daemon clients.
+
+Nix first looks for the output in the local store and its configured
+substituters. If that fails, Skyflake requests the output's NAR repository
+from Bazel. It then requests a NAR repository for each runtime dependency
+missing from the local store. Skyflake currently skips a separate substituter
+lookup for those dependencies.
+
+On a cache hit, Bazel downloads the NAR repository. On a miss, the repository
+rule asks Nix to restore the path and exports its NAR. This can trigger a
+build unless `SKYFLAKE_REQUIRE_CACHE_FETCH=1` is set. If Bazel can't fetch
+the repository, the package repository fails.
+
+Skyflake links the archives into a temporary binary cache and runs `nix copy`.
+The unpacked paths and their uncompressed NARs both occupy disk space.
+A successful import counts as a cache fetch for `SKYFLAKE_REQUIRE_CACHE_FETCH`.
+If the import fails, Skyflake tries to build the output from the flake
+unless builds are disabled. Set `--repo_env=SKYFLAKE_VERBOSE=1` to see the
+import error.
 
 ## Requirements
 
@@ -247,9 +282,9 @@ Declares a flake
 | Name  | Description | Type | Mandatory | Default |
 | :------------- | :------------- | :------------- | :------------- | :------------- |
 | <a id="nix_packages.flake-name"></a>name |  Name of the hub repository. `package` tags in this module refer to the flake by this name.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
-| <a id="nix_packages.flake-bazel_remote_cache"></a>bazel_remote_cache |  Records the flake's build closures for importing NARs from Bazel's cache, without checking signatures. The import isn't implemented yet. Requires Bazel 8.8+.   | String | optional |  `"off"`  |
+| <a id="nix_packages.flake-bazel_remote_cache"></a>bazel_remote_cache |  Set `skip_signature_check` to import NARs from Bazel's remote cache without checking signatures. Bazel 8.8+ only.   | String | optional |  `"off"`  |
 | <a id="nix_packages.flake-build_timeout"></a>build_timeout |  Timeout in seconds to build an output from the flake   | Integer | optional |  `1800`  |
-| <a id="nix_packages.flake-fetch_timeout"></a>fetch_timeout |  Timeout in seconds to fetch an output from a binary cache   | Integer | optional |  `600`  |
+| <a id="nix_packages.flake-fetch_timeout"></a>fetch_timeout |  Timeout in seconds per Nix command when fetching an output   | Integer | optional |  `600`  |
 | <a id="nix_packages.flake-flake_file"></a>flake_file |  `flake.nix` of the flake. Every file in its directory is part of the flake.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
 | <a id="nix_packages.flake-nix_config"></a>nix_config |  Nix settings for fetching and building the packages, e.g. `{"extra-substituters": "<url>"}`   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> String</a> | optional |  `{}`  |
 
@@ -265,7 +300,7 @@ Declares a flake of packages from flake inputs
 | :------------- | :------------- | :------------- | :------------- | :------------- |
 | <a id="nix_packages.inline_flake-name"></a>name |  Name of the hub repository. `package` tags in this module refer to the flake by this name.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
 | <a id="nix_packages.inline_flake-build_timeout"></a>build_timeout |  Timeout in seconds to build an output from the flake   | Integer | optional |  `1800`  |
-| <a id="nix_packages.inline_flake-fetch_timeout"></a>fetch_timeout |  Timeout in seconds to fetch an output from a binary cache   | Integer | optional |  `600`  |
+| <a id="nix_packages.inline_flake-fetch_timeout"></a>fetch_timeout |  Timeout in seconds per Nix command when fetching an output   | Integer | optional |  `600`  |
 | <a id="nix_packages.inline_flake-inputs"></a>inputs |  Flake reference of each input, by name. Each reference is `inputs.<name>.url` in the generated `flake.nix` and must pin a commit, e.g. `github:NixOS/nixpkgs/<commit>`.   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> String</a> | required |  |
 | <a id="nix_packages.inline_flake-nix_config"></a>nix_config |  Nix settings for fetching and building the packages, e.g. `{"extra-substituters": "<url>"}`   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> String</a> | optional |  `{}`  |
 | <a id="nix_packages.inline_flake-packages"></a>packages |  Executables in `bin/` of each package, by package entry. Each executable is a `native_binary` target of the package in the hub repository.   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> List of strings</a> | optional |  `{}`  |

@@ -62,8 +62,10 @@ _VERSIONS = [
         bazel_binary = bazel_binaries.label(
             bazel_binaries.versions.current if version == "pinned" else version,
         ),
-        data = _FIXTURE_FILES,
-        env = {
+        data = _FIXTURE_FILES + (["@nixpkgs//bazel-remote"] if remote else []),
+        env = ({
+            "BAZEL_REMOTE": "$(rlocationpath @nixpkgs//bazel-remote)",
+        } if remote else {}) | {
             "FLAKE": "$(rlocationpath flake/flake.nix)",
             "MODULE": "$(rlocationpath MODULE.bazel.tpl)",
             "SETUP": "$(rlocationpath setup.bash)",
@@ -72,9 +74,14 @@ _VERSIONS = [
         runner = runner + ".bash",
     )
     for runner in [
+        "build_after_import_failure",
+        "import_from_remote_cache",
+        "import_runtime_closure",
+        "link_output_after_nar_build",
         "realise_missing_store_path",
         "realise_requires_cache_fetch",
         "resolve_indexed_nar",
     ]
+    for remote in [runner == "import_from_remote_cache"]
     for version in _VERSIONS
 ]

@@ -14,7 +14,7 @@
   },
   "localOverrideHashes": {
     "bazel_tools": "1ae69322ac3823527337acf02016e8ee95813d8d356f47060255b8956fa642f0",
-    "skyflake": "4fc5ca96d18ecc31a4a3b16284c59f4be62e4a898891244bb1116baf895f8ee0"
+    "skyflake": "16cd265e392f6c146b8163c78305844d349fc4cd1aa2564d92e8372f8a3946ea"
   },
   "moduleDepGraph": {
     "<root>": {
@@ -3408,7 +3408,7 @@
     },
     "@@skyflake~//extensions:bazel_wrapper.bzl%bazel_wrapper": {
       "general": {
-        "bzlTransitiveDigest": "MJVYV4xzWcn1uxAcKv5uKsU9S23Hy82H6kF3OccyLOE=",
+        "bzlTransitiveDigest": "0whBJRG+3xrs+Jz9kKL16cqqpHXMKxAQ++DLPGZ5mk8=",
         "recordedFileInputs": {
           "@@//tools/bazel_wrapper/flake.lock": "9f1e6b57b5d023c108c9ffca8befcb3c7397f170e3830c188ff6a0666cef1e40",
           "@@skyflake~//private/flake/flake_manifest.nix": "2214419974e3fe7196dabd49fd24abd7f64837bfcdf0de8b0528e0dc0c8440e9",
@@ -3450,7 +3450,7 @@
     },
     "@@skyflake~//extensions:nix_packages.bzl%nix_packages": {
       "general": {
-        "bzlTransitiveDigest": "OKqwo8s/aQoZhRSWyEzEZ5INFBGeFU+K+Xm41ect8uA=",
+        "bzlTransitiveDigest": "CUnqNIxD36mDmi7tdhvqrfIz1H8zcQ0Ub7aK8KLihpo=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
@@ -3472,6 +3472,11 @@
             "skyflake~",
             "bazel_skylib",
             "bazel_skylib~"
+          ],
+          [
+            "skyflake~",
+            "skyflake_nar_index",
+            "skyflake~~nix_nars~skyflake_nar_index"
           ]
         ]
       }

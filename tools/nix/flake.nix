@@ -22,7 +22,12 @@
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
-          inherit (pkgs) cachix diffutils nixfmt-tree;
+          inherit (pkgs)
+            bazel-remote
+            cachix
+            diffutils
+            nixfmt-tree
+            ;
         }
       );
     };

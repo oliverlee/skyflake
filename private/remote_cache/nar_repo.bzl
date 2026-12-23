@@ -21,20 +21,10 @@ preserves the signatures and content address recorded in the local store.
 
 load("//private/flake:nix_command.bzl", "nix", "nix_build", "require_cache_fetch")
 load("//private/flake:nix_store_command.bzl", "nix_store_dump", "nix_store_is_valid", "nix_store_query")
+load("//private/flake:store_path.bzl", "store_path_hash")
 load(":package_build_closure.bzl", "evaluate_packages")
 
 visibility(["//private/remote_cache"])
-
-def store_path_hash(store_path):
-    """Extracts the hash used in archive repository names and .narinfo filenames
-
-    Args:
-      store_path: A Nix store path of the form `/nix/store/<hash>-<name>`.
-
-    Returns:
-      The `<hash>` component of the store path.
-    """
-    return store_path.rpartition("/")[2].partition("-")[0]
 
 def _try_derivers(rctx, store_path, config, *, no_build, exclude = ()):
     """Runs `nix build` on known derivers until the requested path is valid

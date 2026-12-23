@@ -19,6 +19,9 @@
         derivation (
           {
             inherit name salt system;
+            # The package consumer treats out as a directory. These fixture
+            # packages produce files, so they use a named output instead.
+            outputs = [ "result" ];
             builder = "/bin/sh";
             args = [
               "-c"
@@ -34,14 +37,14 @@
           name = system;
           value =
             let
-              data = mkPackage system "skyflake-nar-data" "printf %s \"$salt\" > $out" { };
-              library = mkPackage system "skyflake-nar-library" "printf %s \"$data\" > $out" {
+              data = mkPackage system "skyflake-nar-data" "printf %s \"$salt\" > $result" { };
+              library = mkPackage system "skyflake-nar-library" "printf %s \"$data\" > $result" {
                 inherit data;
               };
               # The generator writes the library's path into the tool. Only the
               # build needs the generator, so its path must be absent at runtime.
               generator = mkPackage system "skyflake-nar-generator" ''
-                echo 'printf %s "$library" > "$out"' > "$out"
+                echo 'printf %s "$library" > "$result"' > "$result"
               '' { };
             in
             {
