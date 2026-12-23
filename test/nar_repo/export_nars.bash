@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #
-# Bazel creates separate repositories for the tool and the library. The test
-# copies the NAR and .narinfo from each into cache/ so Nix can fetch both
+# Combine the tool, library and data NARs in cache/ so Nix can fetch them
 # from one URL. reference-cache/ holds the same packages copied by Nix.
 
 set -euo pipefail
@@ -19,15 +18,17 @@ nix store sign --recursive --key-file test.sec "${store_paths[tool]}"
 output_base="$("$BIT_BAZEL_BINARY" info output_base)"
 mkdir -p "$OUT/cache/nar"
 cp test.pub "$OUT/"
-printf '%s\n' "${store_paths[tool]}" > "$OUT/tool-path"
 nix copy --to "file://$OUT/reference-cache?compression=none" "${store_paths[tool]}"
 cp "$OUT/reference-cache/nix-cache-info" "$OUT/cache/"
 
-for package in "${packages[@]}"; do
+for package in "${runtime_packages[@]}"; do
   hash="$(store_path_hash "${store_paths[$package]}")"
   label="@skyflake_nar__$hash//:$hash.narinfo"
   file="$("$BIT_BAZEL_BINARY" cquery --lockfile_mode=off --output=files "$label")"
   narinfo="$output_base/$file"
+
+  printf '%s\n' "${store_paths[$package]}" > "$OUT/$package-path"
+  cp "${narinfo%/*}/runtime_closure.txt" "$OUT/$package-closure"
 
   url="$(sed -n 's/^URL: //p' "$narinfo")"
   cp "$narinfo" "$OUT/cache/"

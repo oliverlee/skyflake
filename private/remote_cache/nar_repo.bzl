@@ -1,4 +1,4 @@
-"""Exports one Nix store path as an uncompressed NAR and a .narinfo file
+"""Exports a store path's uncompressed NAR, .narinfo and runtime closure
 
 The repository reads the path from the local Nix store. If the path is
 missing, the rule uses the indexed flake configurations to realise it.
@@ -8,7 +8,10 @@ library's files are in a separate NAR that other programs can also use.
 
 For `/nix/store/<hash>-<name>`, the rule writes `<hash>.narinfo` at the
 root of the generated Bazel repository and the NAR at its `URL`,
-`nar/<nar-hash>.nar`. It exports both files as Bazel targets.
+`nar/<nar-hash>.nar`. The `References` field in the .narinfo file lists
+the path's direct references. `runtime_closure.txt` lists the path itself
+and all the paths it refers to recursively, sorted one per line. The rule
+exports all three files as Bazel targets.
 
 When `nix copy` writes the program to a binary cache, it checks that the
 cache already contains the library. With `nix-store --dump`, the rule can
@@ -164,6 +167,10 @@ def _impl(rctx):
         _realise(rctx, store_path, configs)
 
     files = _write_nar_and_narinfo(rctx, store_path)
+    closure = nix_store_query(rctx, "--requisites", [store_path])
+    closure_file = "runtime_closure.txt"
+    rctx.file(closure_file, "\n".join(sorted(closure)) + "\n", executable = False)
+    files.append(closure_file)
     rctx.file(
         "BUILD.bazel",
         "exports_files({})\n".format(repr(files)),
@@ -183,5 +190,6 @@ nar_repo = repository_rule(
             doc = "The full path in the local Nix store to archive.",
         ),
     },
-    doc = "Exports a store path's NAR and .narinfo, realising the path locally if needed.",
+    doc = "Exports a store path's NAR, .narinfo and runtime closure, " +
+          "realising the path locally if needed.",
 )

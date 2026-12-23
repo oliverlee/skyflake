@@ -21,14 +21,25 @@ nix_nars extension
 └─ @skyflake_nar__<store-path-hash>                (one per distinct store path)
      <store-path-hash>.narinfo
      nar/<file-hash>.nar
+     runtime_closure.txt   the archived path and its transitive references
 ```
 
 Packages whose build closures contain the same store path share a single
-`skyflake_nar__<store-path-hash>` repository. Bazel fetches that repository
-when it needs the path's Nix archive (NAR) or its metadata. Fetching it runs
-the `nar_repo` rule, which writes the NAR and its .narinfo file.
-If the store path is missing locally, the rule reads the index to find
-the flakes that can build it.
+`skyflake_nar__<store-path-hash>` repository. Bazel caches the Nix archive
+(NAR) and the list of paths in its runtime closure together. On a cache
+miss, `nar_repo` reads the local store. If the path is missing locally,
+the rule reads the index to find the flakes that can build it.
+
+For example, a generator builds a tool that refers to a library. The
+library refers to a data file. The tool's runtime closure includes the
+data file and omits the generator. The hashes below are abbreviated.
+
+```
+@skyflake_nar__ccc//:runtime_closure.txt
+    /nix/store/aaa-data
+    /nix/store/bbb-library
+    /nix/store/ccc-tool
+```
 
 In `@skyflake_nar_index//:build_info.json`, `store_paths[path]` lists the
 `build_info.json` labels of the flakes whose package build closures contain
