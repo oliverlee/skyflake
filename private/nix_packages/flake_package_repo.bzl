@@ -1,7 +1,7 @@
 """Repository rule that fetches or builds the outputs of a package of a flake."""
 
 load("//private/flake:nix_command.bzl", "last_line", "nix", "nix_build", "nix_config_options", "require_cache_fetch")
-load("//private/flake:nix_store_command.bzl", "nix_store_missing_paths")
+load("//private/flake:nix_store_command.bzl", "nix_store_missing_paths", "nix_store_realise")
 load("//private/flake:repo_attrs.bzl", "PACKAGE_BUILD_REPO_ATTRS")
 load("//private/flake:store_path.bzl", "store_path_hash")
 load(":package.bzl", "package_build_file_content", "package_fetch_paths")
@@ -65,6 +65,15 @@ def _store_paths(rctx, flake_path):
         return struct(store_paths = {}, reason = last_line(result.stderr))
     return struct(store_paths = json.decode(result.stdout), reason = None)
 
+def _exit_message(command, result, *, timeout):
+    """Returns the command's exit code and the configured fetch timeout"""
+    message = "'{command}' exited with code {code} (fetch timeout {timeout} s)"
+    return message.format(
+        command = command,
+        code = result.return_code,
+        timeout = timeout,
+    )
+
 def _fetch_error(command, result, *, timeout):
     """Returns a nonempty reason for a failed Nix command
 
@@ -79,10 +88,9 @@ def _fetch_error(command, result, *, timeout):
       The last line of stderr, or the command, exit code and configured
       timeout if stderr is empty.
     """
-    message = "'{command}' exited with code {code} (fetch timeout {timeout} s)"
-    return last_line(result.stderr) or message.format(
-        command = command,
-        code = result.return_code,
+    return last_line(result.stderr) or _exit_message(
+        command,
+        result,
         timeout = timeout,
     )
 
@@ -138,6 +146,65 @@ def _narinfo_path(rctx, *, nars, store_path):
 
     return rctx.path(Label(nars[hash]))
 
+def _substitute_dependencies(rctx, *, dependencies, options, verbose):
+    """Fetches available runtime dependencies without building them
+
+    https://nix.dev/manual/nix/latest/command-ref/nix-store/realise
+
+    `--ignore-unknown` skips paths with no substitute, and a failed download
+    can leave other paths in the store. This function doesn't report which
+    paths it fetched, so callers must check the store again.
+
+    Args:
+      rctx: The repository context.
+      dependencies: Store paths missing from the local Nix store.
+      options: Nix options from the flake's `nix_config`.
+      verbose: Whether to print Nix's errors and other output.
+    """
+    result = nix_store_realise(
+        rctx,
+        store_paths = dependencies,
+        options = ["--ignore-unknown"] + options +
+                  ["--max-jobs", "0", "--builders", "", "--keep-going"],
+        timeout = rctx.attr.fetch_timeout,
+    )
+    if not verbose:
+        return
+    if result.return_code != 0:
+        message = (
+            "could not fetch all runtime dependencies from Nix substituters, " +
+            "{exit}:\n{stderr}"
+        )
+
+        # buildifier: disable=print
+        print(message.format(
+            exit = _exit_message(
+                "nix-store --realise",
+                result,
+                timeout = rctx.attr.fetch_timeout,
+            ),
+            stderr = result.stderr,
+        ))
+    elif result.stderr:
+        # buildifier: disable=print
+        print(result.stderr)
+
+def _missing_paths(rctx, *, store_paths, options):
+    """Returns the missing paths and no error, or None and a fetch error"""
+    missing, error = nix_store_missing_paths(
+        rctx,
+        store_paths = store_paths,
+        options = options,
+        timeout = rctx.attr.fetch_timeout,
+    )
+    if error != None:
+        return None, _fetch_error(
+            "nix-store --check-validity --print-invalid",
+            error,
+            timeout = rctx.attr.fetch_timeout,
+        )
+    return missing, None
+
 def _make_import_cache(rctx, *, nars, missing_paths):
     """Creates a temporary Nix binary cache for one package output
 
@@ -180,39 +247,57 @@ def _make_import_cache(rctx, *, nars, missing_paths):
     return cache
 
 def _import(rctx, *, store_path, out_link, verbose):
-    """Imports an output and its missing runtime dependencies from Bazel
+    """Imports an output from Bazel and fetches its runtime dependencies
 
     Args:
       rctx: The repository context.
       store_path: The recorded store path that Nix couldn't fetch.
       out_link: Path of the link that keeps the output alive in the Nix store.
-      verbose: Whether to print the output of the final `nix build`.
+      verbose: Whether to print substitution diagnostics and the output of
+        the final `nix build`.
 
     Returns:
       `None` once Nix has linked the output, or a reason to try building
-      from the flake if a Nix command fails. A missing index entry or a
-      failed Bazel repository fetch stops the rule before it can try a build.
+      from the flake if the validity check, copy or link fails. A missing
+      index entry or a failed Bazel repository fetch stops the rule before
+      it can try a build.
     """
     index = rctx.read(_NAR_INDEX, watch = "no")
     nars = dict([line.split(" ", 1) for line in index.splitlines()])
+
+    # Resolving the label fetches the output's NAR repository. On a Bazel
+    # cache miss, that can restore the output and its runtime closure.
     repo = _narinfo_path(rctx, nars = nars, store_path = store_path).dirname
     closure = rctx.read(repo.get_child("runtime_closure.txt"), watch = "no")
     options = nix_config_options(rctx.attr.nix_config)
-    missing_paths, error = nix_store_missing_paths(
+    missing_paths, error = _missing_paths(
         rctx,
         store_paths = closure.splitlines(),
         options = options,
-        timeout = rctx.attr.fetch_timeout,
     )
     if error != None:
-        return _fetch_error(
-            "nix-store --check-validity --print-invalid",
-            error,
-            timeout = rctx.attr.fetch_timeout,
+        return error
+
+    # `_import` is only called if `_fetch` couldn't get `store_path`, so
+    # there's no need to check the substituters for it again.
+    dependencies = [path for path in missing_paths if path != store_path]
+    if dependencies:
+        _substitute_dependencies(
+            rctx,
+            dependencies = dependencies,
+            options = options,
+            verbose = verbose,
         )
 
-    # On a cache miss, fetching the output's NAR repository can build the
-    # output and leave its entire runtime closure in the local store.
+        # Some downloads may succeed even if others fail.
+        missing_paths, error = _missing_paths(
+            rctx,
+            store_paths = missing_paths,
+            options = options,
+        )
+        if error != None:
+            return error
+
     if missing_paths:
         cache = _make_import_cache(
             rctx,

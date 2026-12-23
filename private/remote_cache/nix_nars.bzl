@@ -82,19 +82,19 @@ in these steps.
     │
     ▼
 Keep only paths missing from the local Nix store.
-Here data is local, leaving the library and the tool.
+Here all three paths are missing.
 If all paths are local, skip straight to linking the output.
     │
-    ├──────────────────────────────┐
-    │ Today                        │ Planned follow-up
-    │                              ▼
-    │                Fetch available runtime dependencies
-    │                from configured Nix substituters.
-    │                              │
-    │                              ▼
-    │                Recheck which paths are missing locally.
-    │                              │
-    ├◄─────────────────────────────┘
+    ▼
+Try the configured Nix substituters without building.
+  aaa-data       fetched, skip its NAR repository
+  bbb-library    unavailable, try Bazel
+  ccc-tool       skipped because Nix already tried the output
+    │
+    │ A query or download error also leads to the store recheck.
+    │ SKYFLAKE_VERBOSE=1 prints the error.
+    ▼
+Recheck the local store. Only the library and tool are missing.
     │
     ▼
 Use nars.txt to find the NAR repositories for the missing paths.

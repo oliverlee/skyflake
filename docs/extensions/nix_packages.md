@@ -218,9 +218,12 @@ profiles. Nix ignores `--no-check-sigs` for untrusted daemon clients.
 
 Nix first looks for the output in the local store and its configured
 substituters. If that fails, Skyflake requests the output's NAR repository
-from Bazel. It then requests a NAR repository for each runtime dependency
-missing from the local store. Skyflake currently skips a separate substituter
-lookup for those dependencies.
+from Bazel and reads the output's runtime closure. Nix tries to fetch missing
+runtime dependencies from the configured substituters without building them.
+Nix applies its usual signature checks to these downloads.
+
+Skyflake rechecks the local store afterwards, even if the fetch failed,
+and requests NARs from Bazel only for paths that are still missing.
 
 On a cache hit, Bazel downloads the NAR repository. On a miss, the repository
 rule asks Nix to restore the path and exports its NAR. This can trigger a
@@ -231,8 +234,8 @@ Skyflake links the archives into a temporary binary cache and runs `nix copy`.
 The unpacked paths and their uncompressed NARs both occupy disk space.
 A successful import counts as a cache fetch for `SKYFLAKE_REQUIRE_CACHE_FETCH`.
 If the import fails, Skyflake tries to build the output from the flake
-unless builds are disabled. Set `--repo_env=SKYFLAKE_VERBOSE=1` to see the
-import error.
+unless builds are disabled. Set `--repo_env=SKYFLAKE_VERBOSE=1` to see
+substituter and import errors.
 
 ## Requirements
 

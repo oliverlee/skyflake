@@ -103,6 +103,27 @@ def nix_store_missing_paths(rctx, *, store_paths, options = [], timeout = QUERY_
         return None, result
     return result.stdout.splitlines(), None
 
+def nix_store_realise(rctx, *, store_paths, options, timeout):
+    """Runs `nix-store --realise` on the given store paths
+
+    https://nix.dev/manual/nix/latest/command-ref/nix-store/realise
+
+    Args:
+      rctx: The repository context.
+      store_paths: Paths to realise.
+      options: Command-line options, e.g. `["--keep-going"]`.
+      timeout: Timeout in seconds.
+
+    Returns:
+      The result of `rctx.execute`.
+    """
+    return _run_for_paths(
+        rctx,
+        args = ["--realise"] + options,
+        store_paths = store_paths,
+        timeout = timeout,
+    )
+
 def nix_store_is_valid(rctx, store_path):
     """Checks whether the local Nix store considers a path valid
 

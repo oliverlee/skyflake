@@ -28,20 +28,10 @@ extra-substituters =
   @test__tool//:result 2>&1 | tee build.log
 grep --quiet --fixed-strings "fetched '${store_paths[tool]}'" build.log
 
-# Querying the data's .narinfo directly would fetch the repository under test.
-output_base="$("$BIT_BAZEL_BINARY" info output_base)"
-index="$output_base/$("$BIT_BAZEL_BINARY" cquery \
-  "${import_test_options[@]}" \
-  --output=files @skyflake_nar_index//:nars.txt)"
-tool_label="$(indexed_nar_label "$index" "${store_paths[tool]}")"
-data_label="$(indexed_nar_label "$index" "${store_paths[data]}")"
-# Check the directory lookup against the tool's known repository first.
-if [[ ! -d "$(nar_repo_directory "$output_base" "$tool_label")" ]]; then
-  echo "found no NAR repository for $tool_label" >&2
-  exit 1
-fi
-if [[ -d "$(nar_repo_directory "$output_base" "$data_label")" ]]; then
-  echo "the data is in the store, but Bazel fetched $data_label" >&2
+nar_repo_fetched "${store_paths[tool]}"
+nar_repo_fetched "${store_paths[library]}"
+if nar_repo_fetched "${store_paths[data]}"; then
+  echo "Bazel fetched the data's NAR repository even though the data was local" >&2
   exit 1
 fi
 
@@ -54,6 +44,7 @@ if [[ "$runtime_closure" != "$expected" ]]; then
   exit 1
 fi
 
+output_base="$("$BIT_BAZEL_BINARY" info output_base)"
 result="$(
   "$BIT_BAZEL_BINARY" cquery \
     "${import_test_options[@]}" \
