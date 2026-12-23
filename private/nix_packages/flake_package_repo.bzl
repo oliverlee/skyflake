@@ -1,6 +1,6 @@
 """Repository rule that fetches or builds the outputs of a package of a flake."""
 
-load("//private/flake:nix_command.bzl", "last_line", "nix", "nix_build")
+load("//private/flake:nix_command.bzl", "last_line", "nix", "nix_build", "require_cache_fetch")
 load("//private/flake:repo_attrs.bzl", "PACKAGE_BUILD_REPO_ATTRS")
 load(":package.bzl", "package_build_file_content", "package_fetch_paths")
 
@@ -12,12 +12,8 @@ _FLAKE_MANIFEST_NIX = Label("//private/flake:flake_manifest.nix")
 # built, e.g. the binary cache that Nix copies a store path from.
 _VERBOSE = "SKYFLAKE_VERBOSE"
 
-# `--repo_env=SKYFLAKE_REQUIRE_CACHE_FETCH=1` fails instead of building an
-# output from the flake, e.g. to require in CI that every output is fetched.
-_REQUIRE_CACHE_FETCH = "SKYFLAKE_REQUIRE_CACHE_FETCH"
-
-# The repository reads both variables from `rctx.os.environ`, which Bazel
-# doesn't record as inputs of the repository, unlike `rctx.getenv`.
+# The repository reads `SKYFLAKE_VERBOSE` from `rctx.os.environ`, which Bazel
+# doesn't record as an input of the repository, unlike `rctx.getenv`.
 
 # `nix build --out-link <prefix>` links `out` at `<prefix>` and every other
 # output at `<prefix>-<output>`.
@@ -116,16 +112,16 @@ def _build(rctx, *, flake_path, attribute, reason, verbose):
       reason: Why the store path wasn't fetched.
       verbose: Whether to print the reason and the output of `nix build`.
     """
-    require_cache_fetch = bool(rctx.os.environ.get(_REQUIRE_CACHE_FETCH))
+    no_build = require_cache_fetch(rctx)
     built = nix_build(
         rctx,
         installable = "path:{}#{}".format(flake_path, attribute),
         nix_config = rctx.attr.nix_config,
         timeout = rctx.attr.build_timeout,
         out_link = _OUT_LINK_PREFIX,
-        no_build = require_cache_fetch,
+        no_build = no_build,
     )
-    if built.return_code != 0 and require_cache_fetch:
+    if built.return_code != 0 and no_build:
         fail("unable to find the store path of '{attribute}' in a binary cache: {reason}\n{stderr}".format(
             attribute = attribute,
             reason = reason,

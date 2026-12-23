@@ -211,9 +211,9 @@ can't be fetched from a binary cache.
 - With `--repo_env=SKYFLAKE_VERBOSE=1`, each repository prints whether it
   fetches or builds each output, e.g. the binary cache that Nix copies a store
   path from, or why the store path can't be fetched.
-- With `--repo_env=SKYFLAKE_REQUIRE_CACHE_FETCH=1`, a repository fails
-  instead of building an output from the flake, e.g. to require in CI that
-  every output is fetched from a binary cache.
+- With `--repo_env=SKYFLAKE_REQUIRE_CACHE_FETCH=1`, package and NAR repositories
+  can reuse paths in the local Nix store or fetch them from a binary cache.
+  They fail if Nix needs to build a missing path locally or on a remote builder.
 
 [`alias`]: https://bazel.build/reference/be/general#alias
 [`example/nix_packages`]: ../../example/nix_packages
