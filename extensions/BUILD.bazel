@@ -28,5 +28,6 @@ bzl_library(
         "//private:extension_metadata",
         "//private/flake",
         "//private/nix_packages",
+        "//private/remote_cache",
     ],
 )
