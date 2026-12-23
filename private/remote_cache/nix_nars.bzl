@@ -14,6 +14,7 @@ nix_packages extension (one closure repo per flake that sets bazel_remote_cache)
 nix_nars extension
 │
 ├─ @skyflake_nar_index                             (one)
+│    nars.txt   <store-path-hash> <canonical .narinfo label>, one per line
 │    build_info.json
 │      {"flakes":      {<closure build_info.json label>: <its contents>, ...},
 │       "store_paths": {<store path>: [<closure build_info.json label>, ...], ...}}
@@ -45,6 +46,58 @@ In `@skyflake_nar_index//:build_info.json`, `store_paths[path]` lists the
 `build_info.json` labels of the flakes whose package build closures contain
 the full store path `path`. For each label, `flakes[label]` holds the
 corresponding build configuration.
+
+Package repositories know the Nix store paths of their outputs. To import an
+output from Bazel's cache, a package repository needs the Bazel label of its
+archive. The archives belong to the separate `nix_nars` extension: their short
+repository names aren't in the package repository's mapping. Bazel assigns
+the canonical names that work across extensions.
+
+`@skyflake_nar_index//:nars.txt` maps each store path's hash to its canonical
+.narinfo label. For the tool above, an entry could be:
+
+```
+ccc @@skyflake++nix_nars+skyflake_nar__ccc//:ccc.narinfo
+```
+
+The index serializes labels resolved by Bazel, without reading archive files
+or fetching archive repositories. The existing `use_repo` in Skyflake's
+MODULE.bazel makes the fixed index name available to Skyflake's rule code.
+
+Package import is not implemented yet. The intended lookup is:
+
+```
+Planned import of /nix/store/ccc-tool after the normal Nix fetch fails:
+
+@skyflake_nar_index//:nars.txt
+  look up ccc
+    │
+    ▼
+@skyflake_nar__ccc                 tool archive repository
+  ccc.narinfo                     metadata for the tool's NAR
+  nar/<nar-hash>.nar              tool's files
+  runtime_closure.txt
+    /nix/store/aaa-data
+    /nix/store/bbb-library
+    /nix/store/ccc-tool
+    │
+    ▼
+Check which closure paths are missing from the local Nix store.
+For example, if data is local but library and tool are missing:
+    │
+    ▼
+Use nars.txt to locate the missing paths' archive repositories:
+  bbb -> @skyflake_nar__bbb        library's .narinfo and NAR
+  ccc -> @skyflake_nar__ccc        tool's .narinfo and NAR
+    │
+    ▼
+Assemble those files into a temporary file:// cache.
+Let Nix import the tool. Every path missing locally must be in this cache.
+```
+
+Repository names above are abbreviated. `nars.txt` supplies their full
+canonical labels. The label index supplies this lookup; the package rule
+still uses its existing fetch and build fallback.
 
 `nix_packages` declares the package build closure repositories. A separate
 extension reads them because an extension can't read its own repositories.
@@ -92,9 +145,23 @@ def _nar_index_impl(rctx):
         }, indent = "  ") + "\n",
         executable = False,
     )
+
+    # Serializing labels preserves lazy archive fetching. Reading their paths
+    # here would fetch every NAR, including paths served by Nix substituters.
+    rctx.file(
+        "nars.txt",
+        "".join([
+            "{hash} {label}\n".format(
+                hash = label.name.removesuffix(".narinfo"),
+                label = label,
+            )
+            for label in rctx.attr.nars
+        ]),
+        executable = False,
+    )
     rctx.file(
         "BUILD.bazel",
-        "exports_files({})\n".format(repr([BUILD_INFO_JSON])),
+        "exports_files({})\n".format(repr([BUILD_INFO_JSON, "nars.txt"])),
         executable = False,
     )
     if hasattr(rctx, "repo_metadata"):
@@ -109,10 +176,15 @@ _nar_index_repo = repository_rule(
             doc = "Store paths in each closure, keyed by the canonical label " +
                   "of its `build_info.json`.",
         ),
+        "nars": attr.label_list(
+            mandatory = True,
+            doc = "Labels of the .narinfo files, sorted by store path.",
+        ),
     },
     doc = (
         "Writes `build_info.json` with each flake's build configuration " +
-        "and the labels of all applicable configurations for each store path."
+        "and the labels of all applicable configurations for each store path, " +
+        "and `nars.txt` with canonical .narinfo labels."
     ),
 )
 
@@ -123,18 +195,23 @@ def _nix_nars_impl(mctx):
         build_info = store_paths.same_package_label(BUILD_INFO_JSON)
         closures[str(build_info)] = mctx.read(store_paths).splitlines()
 
-    _nar_index_repo(
-        name = _NAR_INDEX_REPO,
-        closures = closures,
-    )
-
     paths = {path: None for closure in closures.values() for path in closure}
+    nars = []
     for store_path in sorted(paths):
+        hash = store_path_hash(store_path)
+        name = _NAR_REPO_PREFIX + hash
         nar_repo(
-            name = _NAR_REPO_PREFIX + store_path_hash(store_path),
+            name = name,
             index = _NAR_INDEX,
             store_path = store_path,
         )
+        nars.append("@{repo}//:{hash}.narinfo".format(repo = name, hash = hash))
+
+    _nar_index_repo(
+        name = _NAR_INDEX_REPO,
+        closures = closures,
+        nars = nars,
+    )
     return mctx.extension_metadata(reproducible = True)
 
 nix_nars = module_extension(
