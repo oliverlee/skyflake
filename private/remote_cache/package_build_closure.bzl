@@ -1,4 +1,4 @@
-"""Returns the derivation paths of packages in a flake's build closure"""
+"""Finds the Nix build instructions (`.drv` files) for a flake's packages"""
 
 load("//private/flake:nix_command.bzl", "EVAL_TIMEOUT_SECONDS", "nix")
 
@@ -6,27 +6,29 @@ visibility(["//private/remote_cache"])
 
 _PACKAGE_BUILD_CLOSURE_NIX = Label("//private/remote_cache:package_build_closure.nix")
 
-def package_derivation_paths(rctx, *, flake_file, hash, packages):
-    """Returns the `.drv` paths of the requested packages across all systems
+def evaluate_packages(rctx, *, flake_file, hash, packages):
+    """Runs `nix eval` to get the requested packages' `.drv` paths
 
-    Evaluates the packages without building them, writing their `.drv` files
-    and the `.drv` files of their build dependencies to the Nix store.
+    For example, requesting `hello` reads `packages.<system>.hello.drvPath`
+    for each system where the flake defines `hello`. Nix writes the
+    derivations and their source inputs to the local store without building
+    the packages.
 
     Args:
       rctx: The repository context.
       flake_file: Label of the flake's `flake.nix`.
       hash: Expected NAR hash of the flake.
-      packages: Names of packages in the flake's `packages` output. Packages
-        not provided by a system are skipped.
+      packages: Package names under `packages.<system>` in the flake.
 
     Returns:
-      The `.drv` paths of the requested packages.
+      Bazel's result from running the command. If `return_code` is zero,
+      `stdout` contains JSON such as `["/nix/store/<hash>-hello.drv"]`.
+      Otherwise, `stderr` contains Nix's error message.
     """
 
     # A `path:` flake can't use a path with a symlink in it.
     path = rctx.path(flake_file).realpath.dirname
-    rctx.watch(_PACKAGE_BUILD_CLOSURE_NIX)
-    result = nix(
+    return nix(
         rctx,
         [
             "eval",
@@ -46,9 +48,26 @@ def package_derivation_paths(rctx, *, flake_file, hash, packages):
         ],
         timeout = EVAL_TIMEOUT_SECONDS,
     )
+
+def package_derivation_paths(rctx, *, flake_file, hash, packages):
+    """Returns the store paths of the requested packages' `.drv` files
+
+    Fails the repository fetch if Nix cannot evaluate the packages.
+
+    Args:
+      rctx: The repository context.
+      flake_file: Label of the flake's `flake.nix`.
+      hash: Expected NAR hash of the flake.
+      packages: Package names under `packages.<system>` in the flake.
+
+    Returns:
+      A list of `.drv` paths across the systems that define the packages.
+    """
+    rctx.watch(_PACKAGE_BUILD_CLOSURE_NIX)
+    result = evaluate_packages(rctx, flake_file = flake_file, hash = hash, packages = packages)
     if result.return_code != 0:
-        fail("failed to evaluate the packages of '{path}':\n{stderr}".format(
-            path = path,
+        fail("failed to evaluate the packages of '{flake_file}':\n{stderr}".format(
+            flake_file = flake_file,
             stderr = result.stderr,
         ))
     return json.decode(result.stdout)

@@ -1,6 +1,7 @@
 """Exports one Nix store path as an uncompressed NAR and a .narinfo file
 
-The store path must be valid in the local Nix store.
+The repository reads the path from the local Nix store. If the path is
+missing, the rule uses the indexed flake configurations to realise it.
 For example, if a program refers to a library at another store path, the
 program's NAR contains the program and its reference to the library. The
 library's files are in a separate NAR that other programs can also use.
@@ -15,8 +16,9 @@ write the program's archive into an empty repository. The .narinfo file
 preserves the signatures and content address recorded in the local store.
 """
 
-load("//private/flake:nix_command.bzl", "nix")
+load("//private/flake:nix_command.bzl", "nix", "nix_build")
 load("//private/flake:nix_store_command.bzl", "nix_store_dump", "nix_store_is_valid", "nix_store_query")
+load(":package_build_closure.bzl", "evaluate_packages")
 
 visibility(["//private/remote_cache"])
 
@@ -30,6 +32,67 @@ def store_path_hash(store_path):
       The `<hash>` component of the store path.
     """
     return store_path.rpartition("/")[2].partition("-")[0]
+
+def _try_derivers(rctx, store_path, config, *, exclude = ()):
+    """Runs `nix build` on known derivers until the requested path is valid
+
+    Each deriver is a local .drv file that lists `store_path` as an output.
+    Skip the .drv paths in `exclude`. Return None on success. On failure,
+    return a dict mapping each attempted .drv path to its build error.
+    """
+    failures = {}
+    for deriver in nix_store_query(rctx, "--valid-derivers", [store_path]):
+        if deriver in exclude:
+            continue
+        built = nix_build(
+            rctx,
+            installable = deriver + "^*",
+            nix_config = config["nix_config"],
+            timeout = config["build_timeout"],
+        )
+        if built.return_code == 0 and nix_store_is_valid(rctx, store_path):
+            return None
+        failures[deriver] = built.stderr or "build did not produce the store path"
+    return failures
+
+def _try_realise_with_config(rctx, store_path, config):
+    """Restores the path with one flake, returning None or a diagnostic"""
+    failures = _try_derivers(rctx, store_path, config)
+    if failures == None:
+        return None
+
+    # Evaluation can restore a source path or register another derivation.
+    result = evaluate_packages(
+        rctx,
+        flake_file = Label(config["flake_file"]),
+        hash = config["hash"],
+        packages = config["packages"],
+    )
+    if result.return_code == 0:
+        if nix_store_is_valid(rctx, store_path):
+            return None
+        new_failures = _try_derivers(rctx, store_path, config, exclude = failures)
+        if new_failures == None:
+            return None
+        failures.update(new_failures)
+
+    errors = [deriver + ": " + error for deriver, error in failures.items()]
+    if result.return_code != 0:
+        errors.append(result.stderr)
+    return "\n".join(errors or ["no valid deriver"])
+
+def _realise(rctx, store_path, configs):
+    """Tries the indexed flakes in order until the store path is valid"""
+    errors = []
+    for config in configs:
+        error = _try_realise_with_config(rctx, store_path, config)
+        if error == None:
+            return
+        errors.append(config["flake_file"] + ": " + error)
+    fail("could not realise '{store_path}'; tried all applicable flakes:\n{errors}".format(
+        store_path = store_path,
+        errors = "\n".join(errors),
+    ))
 
 def _path_info(rctx, store_path):
     """Returns the local store's metadata for one path"""
@@ -93,7 +156,12 @@ def _write_nar_and_narinfo(rctx, store_path):
 def _impl(rctx):
     store_path = rctx.attr.store_path
     if not nix_store_is_valid(rctx, store_path):
-        fail("realise '{}' in the local Nix store, then retry the Bazel fetch".format(store_path))
+        index = json.decode(rctx.read(rctx.attr.index, watch = "no"))
+        labels = index["store_paths"].get(store_path)
+        if not labels:
+            fail("store path '{}' is missing from the NAR index".format(store_path))
+        configs = [index["flakes"][label] for label in labels]
+        _realise(rctx, store_path, configs)
 
     files = _write_nar_and_narinfo(rctx, store_path)
     rctx.file(
@@ -106,10 +174,14 @@ def _impl(rctx):
 nar_repo = repository_rule(
     implementation = _impl,
     attrs = {
+        "index": attr.label(
+            mandatory = True,
+            doc = "The NAR index used to find a build configuration for a missing path.",
+        ),
         "store_path": attr.string(
             mandatory = True,
             doc = "The full path in the local Nix store to archive.",
         ),
     },
-    doc = "Exports the NAR and .narinfo of a local Nix store path.",
+    doc = "Exports a store path's NAR and .narinfo, realising the path locally if needed.",
 )
