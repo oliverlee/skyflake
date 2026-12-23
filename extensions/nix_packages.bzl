@@ -239,6 +239,7 @@ load(
 )
 load(
     "//private/remote_cache:package_build_closure_repo.bzl",
+    "PACKAGE_BUILD_CLOSURE_INDEX_REPO",
     "package_build_closure_index_repo",
     "package_build_closure_repo",
 )
@@ -335,7 +336,6 @@ _package = tag_class(
     ),
 )
 
-_PACKAGE_BUILD_CLOSURE_INDEX_REPO = "skyflake_package_build_closure_index"
 _PACKAGE_BUILD_CLOSURE_REPO_PREFIX = "skyflake_package_build_closure__"
 
 def _claim_flake_repositories(repo_owners, module):
@@ -515,7 +515,7 @@ def _nix_packages_impl(mctx):
                 ))
 
     package_build_closure_index_repo(
-        name = _PACKAGE_BUILD_CLOSURE_INDEX_REPO,
+        name = PACKAGE_BUILD_CLOSURE_INDEX_REPO,
         package_build_closures = package_build_closures,
     )
 

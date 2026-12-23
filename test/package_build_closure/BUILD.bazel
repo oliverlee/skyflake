@@ -7,32 +7,37 @@ _INDEX = "skyflake_package_build_closure_index"
 
 _CLOSURE = "skyflake_package_build_closure__test"
 
-# Repository files to test in each case. When `bazel_remote_cache` is
-# `off`, no build closure repository is declared and the index is empty.
+# Both indexes exist even when remote caching is disabled.
+_INDEX_FILES = {
+    "package_build_closures.txt": "@{}//:package_build_closures.txt".format(_INDEX),
+    "nar_index.json": "@skyflake_nar_index//:build_info.json",
+}
+
+# `bazel_remote_cache` requires Bazel 8.8.
+_CACHE_VERSIONS = [
+    "pinned",
+    "9.x",
+]
+
 _CASES = {
     "disabled": {
         "bazel_remote_cache": "off",
-        "repos": {_INDEX: ["package_build_closures.txt"]},
-        "versions": [
-            "7.1.0",
-            "pinned",
-            "9.x",
-        ],
+        "files": _INDEX_FILES,
+        "versions": ["7.1.0"] + _CACHE_VERSIONS,
     },
     "enabled": {
         "bazel_remote_cache": "skip_signature_check",
-        "repos": {
-            _INDEX: ["package_build_closures.txt"],
-            _CLOSURE: [
-                "store_paths.txt",
-                "build_info.json",
-            ],
+        "extra_repos": [_CLOSURE],
+        "files": _INDEX_FILES | {
+            "store_paths.txt": "@{}//:store_paths.txt".format(_CLOSURE),
+            "build_info.json": "@{}//:build_info.json".format(_CLOSURE),
         },
-        # `bazel_remote_cache` requires Bazel 8.8.
-        "versions": [
-            "pinned",
-            "9.x",
-        ],
+        "versions": _CACHE_VERSIONS,
+    },
+    "shared": {
+        "bazel_remote_cache": "skip_signature_check",
+        "files": _INDEX_FILES,
+        "versions": _CACHE_VERSIONS,
     },
 }
 
@@ -42,7 +47,8 @@ _CASES = {
         out = "MODULE.bazel." + case,
         substitutions = {
             "{BAZEL_REMOTE_CACHE}": repr(config["bazel_remote_cache"]),
-            "{REPOS}": ", ".join([repr(repo) for repo in config["repos"]]),
+            "{SHARED_BAZEL_REMOTE_CACHE}": repr("skip_signature_check" if case == "shared" else "off"),
+            "{REPOS}": ", ".join([repr(repo) for repo in [_INDEX] + config.get("extra_repos", [])]),
         },
         template = "MODULE.bazel.tpl",
     )
@@ -65,7 +71,7 @@ _CASES = {
             ],
             env = {
                 "FLAKE": "$(execpath flake/flake.nix)",
-                "LABEL": "@{}//:{}".format(repo, file),
+                "LABEL": label,
                 "MODULE": "$(execpath MODULE.bazel.{})".format(case),
                 "SOURCE": "$(execpath flake/source.txt)",
                 "WORKSPACE_BAZELRC": "$(execpath .bazelrc)",
@@ -74,16 +80,15 @@ _CASES = {
         ),
         diff_test(
             name = "package_build_closure_{}_{}".format(name, version),
-            file1 = "expected.{}.{}".format(case, file),
+            file1 = "expected.{}.{}".format(case, expected),
             file2 = ":{}_{}".format(name, version),
         ),
     )
     for case, config in _CASES.items()
-    for repo, files in config["repos"].items()
-    for file in files
+    for expected, label in config["files"].items()
     for name in ["{}_{}".format(
         case,
-        file.rpartition(".")[0],
+        expected.rpartition(".")[0],
     )]
     for version in config["versions"]
 ]
