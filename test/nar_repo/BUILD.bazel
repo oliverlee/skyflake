@@ -1,0 +1,49 @@
+load("@bazel_binaries//:defs.bzl", "bazel_binaries")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//tools/nested_bazel:nested_bazel_action.bzl", "nested_bazel_action")
+
+_VERSIONS = [
+    "pinned",
+    "9.x",
+]
+
+[
+    nested_bazel_action(
+        name = "export_" + version,
+        out = "exported_" + version,
+        bazel_binary = bazel_binaries.label(
+            bazel_binaries.versions.current if version == "pinned" else version,
+        ),
+        data = [
+            ".bazelrc",
+            "MODULE.bazel.tpl",
+            "flake/flake.nix",
+        ],
+        env = {
+            "FLAKE": "$(execpath flake/flake.nix)",
+            "MODULE": "$(execpath MODULE.bazel.tpl)",
+            "WORKSPACE_BAZELRC": "$(execpath .bazelrc)",
+        },
+        output_directory = True,
+        runner = "export_nars.bash",
+    )
+    for version in _VERSIONS
+]
+
+[
+    sh_test(
+        name = "nar_repo_verify_exported_nars_" + version,
+        srcs = ["verify_exported_nars.bash"],
+        args = [
+            "$(rootpath :export_%s)" % version,
+            "$(rootpath @nixpkgs//diffutils:diff)",
+        ],
+        data = [
+            ":export_" + version,
+            "@nixpkgs//diffutils:diff",
+        ],
+        env_inherit = ["PATH"],
+        tags = ["no-remote-exec"],
+    )
+    for version in _VERSIONS
+]

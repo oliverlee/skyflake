@@ -1,7 +1,4 @@
-"""
-Rule that runs a script with a nested Bazel in the archive of the working tree
-as an action, and declares a file that the script writes.
-"""
+"""Runs nested Bazel in the workspace archive and exposes the runner's output"""
 
 load("@local_config_bazel//:paths.bzl", "ENV", "OUTPUT_BASE", "WORKSPACE_ROOT")
 
@@ -11,7 +8,10 @@ visibility([
 ])
 
 def _nested_bazel_action_impl(ctx):
-    out = ctx.actions.declare_file(ctx.attr.out)
+    if ctx.attr.output_directory:
+        out = ctx.actions.declare_directory(ctx.attr.out)
+    else:
+        out = ctx.actions.declare_file(ctx.attr.out)
     ctx.actions.run(
         executable = ctx.executable._setup,
         inputs = [ctx.file._archive] + ctx.files.data,
@@ -46,7 +46,7 @@ def _nested_bazel_action_impl(ctx):
             "requires-network": "1",
         },
     )
-    return [DefaultInfo(files = depset([out]))]
+    return [DefaultInfo(files = depset([out]), runfiles = ctx.runfiles(files = [out]))]
 
 nested_bazel_action = rule(
     implementation = _nested_bazel_action_impl,
@@ -67,7 +67,10 @@ nested_bazel_action = rule(
         ),
         "out": attr.string(
             mandatory = True,
-            doc = "the file that `runner` writes to '$OUT'",
+            doc = "the file or directory that `runner` writes to '$OUT'",
+        ),
+        "output_directory": attr.bool(
+            doc = "Declare a directory at `out` for the runner to populate.",
         ),
         "runner": attr.label(
             mandatory = True,

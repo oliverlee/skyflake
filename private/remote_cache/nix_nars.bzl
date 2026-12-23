@@ -1,4 +1,32 @@
-"""Declares a NAR index that maps each store path to the flakes that can build it
+"""Declares a NAR index and one archive repository per distinct store path
+
+```
+nix_packages extension (one closure repo per flake that sets bazel_remote_cache)
+│
+├─ @skyflake_package_build_closure__<flake>        (one per such flake)
+│    store_paths.txt   every store path in the flake's package build closures
+│    build_info.json   {build_timeout, flake_file, hash, nix_config, packages}
+│
+└─ @skyflake_package_build_closure_index           (one)
+     package_build_closures.txt   one canonical label per line, e.g. in Bazel 8:
+       @@skyflake++nix_packages+skyflake_package_build_closure__test//:store_paths.txt
+
+nix_nars extension
+│
+├─ @skyflake_nar_index                             (one)
+│    build_info.json
+│      {"flakes":      {<closure build_info.json label>: <its contents>, ...},
+│       "store_paths": {<store path>: [<closure build_info.json label>, ...], ...}}
+│
+└─ @skyflake_nar__<store-path-hash>                (one per distinct store path)
+     <store-path-hash>.narinfo
+     nar/<file-hash>.nar
+```
+
+Packages whose build closures contain the same store path share a single
+`skyflake_nar__<store-path-hash>` repository. Bazel fetches that repository
+when it needs the path's Nix archive (NAR) or its metadata. Fetching it runs
+the `nar_repo` rule, which writes the NAR and its .narinfo file.
 
 In `@skyflake_nar_index//:build_info.json`, `store_paths[path]` lists the
 `build_info.json` labels of the flakes whose package build closures contain
@@ -9,12 +37,16 @@ corresponding build configuration.
 extension reads them because an extension can't read its own repositories.
 """
 
+load(":nar_repo.bzl", "nar_repo", "store_path_hash")
 load(
     ":package_build_closure_repo.bzl",
     "BUILD_INFO_JSON",
     "PACKAGE_BUILD_CLOSURES_TXT",
     "PACKAGE_BUILD_CLOSURE_INDEX_REPO",
 )
+
+_NAR_REPO_PREFIX = "skyflake_nar__"
+_NAR_INDEX_REPO = "skyflake_nar_index"
 
 _PACKAGE_BUILD_CLOSURE_INDEX = Label("@{}//:{}".format(
     PACKAGE_BUILD_CLOSURE_INDEX_REPO,
@@ -78,12 +110,19 @@ def _nix_nars_impl(mctx):
         closures[str(build_info)] = mctx.read(store_paths).splitlines()
 
     _nar_index_repo(
-        name = "skyflake_nar_index",
+        name = _NAR_INDEX_REPO,
         closures = closures,
     )
+
+    paths = {path: None for closure in closures.values() for path in closure}
+    for store_path in sorted(paths):
+        nar_repo(
+            name = _NAR_REPO_PREFIX + store_path_hash(store_path),
+            store_path = store_path,
+        )
     return mctx.extension_metadata(reproducible = True)
 
 nix_nars = module_extension(
     implementation = _nix_nars_impl,
-    doc = "Declares `@skyflake_nar_index` to index build configurations by store path.",
+    doc = "Declares `@skyflake_nar_index` and a NAR repository for each store path in the indexed build closures.",
 )
